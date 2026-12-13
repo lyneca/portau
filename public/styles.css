@@ -81,6 +81,7 @@ h1 { font-size: min(22vw,11dvh,94px) }
 .choices { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: clamp(5px,1.3dvh,12px) }
 .choices h2 { grid-column: 1/-1; font-size: 16px; margin: 6px 0 2px }
 .choices button[data-mode] { font-size: clamp(14px,4vw,18px); padding: 5px; min-height: clamp(44px,7dvh,56px) }
+.menu-links { grid-column: 1/-1; display: flex; justify-content: space-around }
 .choices .plain { text-decoration: underline; text-decoration-color: var(--rule); text-underline-offset: 5px }
 .choices [data-mode="extreme"] {
   position: relative; color: var(--brass); border-color: currentColor;
@@ -241,22 +242,50 @@ nav { grid-area: nav; display: flex; align-items: center; justify-content: space
 /* Final tally */
 #game.finished { grid-template-areas: 'nav' 'banner' 'board' 'last' 'replay' 'result'; gap: clamp(6px,calc(6dvh - 31px),22px) }
 #replay { grid-area: replay; width: min(100%,400px); justify-self: center }
-#replay-hands { display: flex; justify-content: space-around; font-size: 14px; min-height: calc(24px + var(--w) * 1.39); --w: min(7.8vw,5dvh,36px) }
-#replay-hands > div { flex: 1 }
-#replay-hands .cards { margin-top: 4px; gap: 4px }
-#replay-hands .mover { color: var(--brass) }
+.replay-hands { display: flex; justify-content: space-around; font-size: 14px; min-height: calc(24px + var(--w) * 1.39); --w: min(7.8vw,5dvh,36px) }
+.replay-hands > div { flex: 1 }
+.replay-hands .cards { margin-top: 4px; gap: 4px }
+.replay-hands .mover { color: var(--brass) }
 .transport { display: flex; align-items: center; justify-content: center; gap: 5px; margin-top: 10px }
 .transport span { font-size: 13px; font-variant-numeric: tabular-nums }
 .transport button:disabled { opacity: .45 }
-#playback { width: 89px; color: var(--brass); padding: 3px }
-#previous, #next { font-size: 23px }
+.playback { width: 89px; color: var(--brass); padding: 3px }
+.previous, .next { font-size: 23px }
 .played { outline: 2px solid var(--brass); outline-offset: 1px }
 .finished .turn-row { grid-area: banner }
 .finished #turn { font-size: clamp(27px,7vw,46px); color: var(--brass) }
 .finished #turn::before { content: '♠'; display: block; font: 46px/1 Georgia,serif; color: var(--ivory) }
 #result { grid-area: result; width: min(100%,370px); margin: auto; display: grid; grid-template-columns: 1fr 1fr; gap: 20px }
-#scores { grid-column: 1/-1; display: grid; grid-template-columns: 1fr 1fr; padding: 16px 0; border-block: 3px double var(--rule) }
-#scores div + div { border-left: 1px solid var(--rule) }
+#scores {
+  grid-column: 1/-1; display: grid; grid-template-columns: minmax(0,1fr) auto minmax(0,1fr);
+  align-items: center; gap: 8px; padding: 16px 0; border-block: 3px double var(--rule);
+}
+#result #read-story { color: var(--brass); padding: 8px clamp(10px,3vw,16px); white-space: nowrap }
+#story {
+  --inset: clamp(14px,4.5vw,24px);
+  width: min(94vw, 520px); padding: 0; background: #103c32; color: var(--ivory); text-align: left;
+}
+#story[open] { display: grid; grid-template-rows: auto minmax(0,1fr) }
+#story form {
+  display: flex; gap: 12px; align-items: center; justify-content: space-between;
+  padding: 12px var(--inset); border-bottom: 1px solid var(--rule);
+}
+#story h3 { color: var(--brass); font-size: clamp(21px,6vw,26px) }
+#story form button { margin: 0; padding: 8px 18px; color: var(--brass) }
+#archive-replay { text-align: center }
+.archive-board { display: grid; grid-template-columns: repeat(14,minmax(0,1fr)); gap: 4px }
+.archive-board [data-slot] { grid-column: span 2; font-size: 17px; height: clamp(38px,6dvh,54px) }
+.archive-board [data-slot]:nth-child(8) { grid-column: 2 / span 2 }
+.archive-board [data-points="2"] i { display: none }
+.archive-controls { margin-block: 16px }
+.archive-controls .replay-hands { --w: min(7vw,5dvh,36px) }
+#archive-replay button { margin: 0; padding: 4px; color: var(--brass) }
+#archive-replay h4 { margin: 16px 0; border-top: 1px solid var(--rule); padding-top: 16px; color: var(--brass) }
+#story-body { overflow-y: auto; overscroll-behavior: contain; padding: var(--inset) }
+#story p { margin: 0; line-height: 1.5 }
+#story p + p { margin-top: 1em }
+#story p:last-child { font-weight: bold }
+.finished #last { color: var(--ivory); min-height: 3.9em; align-content: center; text-wrap: balance }
 #scores strong { display: block; font-size: 38px }
 .winner { color: var(--brass) }
 @media (prefers-reduced-motion:no-preference) {
@@ -343,10 +372,10 @@ dialog::backdrop { background: #031a16cc }
   #scores div { font-size: 13px }
   .finished #turn { font-size: min(4vw,27px) }
   .finished #turn::before { display: none }
-  #replay-hands { --w: min(4vw,6dvh); font-size: 12px }
+  .replay-hands { --w: min(4vw,6dvh); font-size: 12px }
   .transport { margin-top: 4px; gap: 2px }
   .transport span { font-size: 11px }
-  #playback { width: 64px; font-size: 13px }
+  .playback { width: 64px; font-size: 13px }
   #result { gap: 8px }
   #scores { padding: 4px 0 }
   #confirm, #result button { padding: 5px; font-size: 14px }

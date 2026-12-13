@@ -21,10 +21,46 @@ function positions(record) {
   return states;
 }
 
-// Only unfinished analysis needs the deal. Completed entries retain aggregates.
+// Keep the small history index synchronous. Move full records out of it
+// only after the archive transaction commits, so a reload can't lose a game.
+function archive(mode, access) {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open('portau.matches', 1);
+    request.onupgradeneeded = () => request.result.createObjectStore('games', { autoIncrement: true });
+    request.onerror = () => reject(request.error);
+    request.onsuccess = () => {
+      const db = request.result;
+      const tx = db.transaction('games', mode);
+      db.close();
+      tx.onabort = () => reject(tx.error);
+      const operation = access(tx.objectStore('games'));
+      tx.oncomplete = () => resolve(operation.result);
+    };
+  });
+}
+
+async function saveRecord(entry) {
+  entry.record = entry.pending;
+  delete entry.pending;
+  try {
+    entry.gameId = await archive('readwrite', games => games.add(entry.record));
+    delete entry.record;
+  } catch {
+    // Private browsing can disallow IndexedDB. Persist inline instead.
+  }
+  persist();
+  updates.dispatchEvent(new Event('change'));
+}
+
+export async function historyRecord(index) {
+  const entry = history[index];
+  if (entry.pending || entry.record) return entry.pending ?? entry.record;
+  return archive('readonly', games => games.get(entry.gameId));
+}
+
 export function completed(record) {
   const states = positions(record);
-  const entry = { mode: record.mode, scores: states.at(-1).scores, pending: record };
+  const entry = { mode: record.mode, scores: states.at(-1).scores, finished: Date.now(), pending: record };
   history.push(entry);
   persist();
   const match = { entry, states, plays: record.plays, results: [] };
@@ -75,9 +111,8 @@ export function run() {
       if (match.refined === moves.length) {
         entry.analysis = [aggregate(match, 0), aggregate(match, 1)];
         entry.outcomeGrading = true;
-        delete entry.pending;
         queue.splice(queue.indexOf(match), 1);
-        persist();
+        saveRecord(entry);
       }
       busy = false;
       updates.dispatchEvent(new CustomEvent('change', { detail: { match, i } }));

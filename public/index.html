@@ -40,8 +40,11 @@
     <h2>Two players</h2>
     <button data-mode="local">Pass the phone</button>
     <button data-mode="tabletop">Tabletop</button>
-    <button class="plain help">How to play</button>
-    <button class="plain settings">Settings</button>
+    <div class="menu-links">
+      <button class="plain help">How to play</button>
+      <button class="plain" id="show-history">History</button>
+      <button class="plain settings">Settings</button>
+    </div>
   </div>
 </section>
 <section id="game" hidden>
@@ -55,15 +58,7 @@
       <section id="top"></section>
       <div id="track" aria-label="Playing board"></div>
       <p id="last"></p>
-      <section id="replay" aria-label="Match replay" hidden>
-        <div id="replay-hands"></div>
-        <div class="transport">
-          <span>Move <span id="step"></span></span>
-          <button id="previous" aria-label="Previous move">‹</button>
-          <button id="playback">Pause</button>
-          <button id="next" aria-label="Next move">›</button>
-        </div>
-      </section>
+      <section id="replay" aria-label="Match replay" hidden></section>
       <section id="reserve">
         <div class="pile"><h2 id="deck-count"></h2><span class="back" aria-hidden="true"></span></div>
         <div class="pile">
@@ -77,7 +72,7 @@
         <button class="primary" id="confirm" disabled>Play</button>
       </div>
       <div id="result" hidden>
-        <div id="scores"></div>
+        <div id="scores"><div id="first-score"></div><button id="read-story">Match story</button><div id="second-score"></div></div>
         <button id="review-match">Review match</button>
         <button class="primary" id="rematch">Rematch</button><button id="home">Main menu</button>
       </div>
@@ -85,6 +80,19 @@
 </section>
 <p id="warning" hidden>Storage unavailable. Closing this page loses progress.</p>
 </main>
+<template id="replay-controls">
+  <div class="replay-hands"></div>
+  <div class="transport">
+    <span>Move <span class="step"></span></span>
+    <button class="previous" aria-label="Previous move">‹</button>
+    <button class="playback">Pause</button>
+    <button class="next" aria-label="Next move">›</button>
+  </div>
+</template>
+<dialog id="story" aria-labelledby="story-title">
+  <form method="dialog"><h3 id="story-title">Match story</h3><button>Done</button></form>
+  <div id="story-body"></div>
+</dialog>
 <dialog id="review" aria-labelledby="review-title">
   <header>
     <h3 id="review-title">Match review</h3>
@@ -109,7 +117,6 @@
 <dialog id="settings">
   <h3>Settings</h3>
   <button id="feedback" aria-pressed="false">Sound &amp; vibration</button>
-  <button id="show-history">Match history</button>
   <div id="installation" hidden>
     <button id="install" hidden>Install portau</button>
     <p id="instructions">To install, choose Install or Add to Home screen in your browser menu.</p>

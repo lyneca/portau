@@ -12,6 +12,38 @@ export function describeMove(move) {
   return rankOf(move.card) ? cardName(move.card) : `Joker as ${label(move.rank)}`;
 }
 
+function strongestReply(state, replies = moves(state)) {
+  let best;
+  for (const move of replies) {
+    if (!move.card) continue;
+    const { points } = preview(state, move);
+    if (!best || points > best.points) best = { move, points };
+  }
+  return best;
+}
+
+// Compare actual options, using only cards already visible at decision time.
+export function replyContrast(view, chosen, alternative) {
+  if (!chosen.card || !alternative.card) return '';
+  const next = play(view, chosen), other = play(view, alternative);
+  if (next.turn === null) {
+    const lead = next.scores[view.turn] - next.scores[1-view.turn];
+    if (lead >= 0) return lead ? 'Filling the last slot secured the win before you could reply.' :
+      'Filling the last slot locked in a draw.';
+  }
+  if (next.turn === null || other.turn === null) return '';
+  const alt = describeMove(alternative);
+  const a = strongestReply(next), b = strongestReply(other);
+  if (b && !a) return `${alt} would have left you a play with ${describeMove(b.move)}. This left you ${next.trades[next.turn] && next.scores[next.turn] ? 'needing a trade or a redraw' : 'no choice but to redraw'}.`;
+  if (a && b && b.points > a.points) {
+    return `${alt} would have let you score ${b.points} points with ${describeMove(b.move)}. ${a.points ? `Without trading, your best reply was worth ${a.points}.` : 'Your only play without trading was a Joker steal.'}`;
+  }
+  if (!rankOf(alternative.card) && rankOf(chosen.card) && next.hands[view.turn].includes(alternative.card)) {
+    return `Unlike ${alt}, this kept a Joker available for any open rank.`;
+  }
+  return '';
+}
+
 // A chart column ends before the replacement is revealed. Compare each
 // intervening decision with the best evaluated line on that same hand.
 const firstWin = (result, seat) => seat === 0 ? result.win : 1 - result.win - result.draw;
@@ -44,12 +76,7 @@ function decisionImpact(state, move, names) {
     const need = rival === 'You' ? 'need' : 'needs';
     return { text: `${start} ${rival} ${replies.length === 1 ? 'must skip and redraw' : `${need} a trade to avoid skipping`}.` };
   }
-  let reply, score = -1;
-  for (const m of replies) {
-    if (!m.card) continue;
-    const points = preview(next, m).points;
-    if (points > score) { reply = m; score = points; }
-  }
+  const { move: reply, points: score } = strongestReply(next, replies);
   if (!score) return { text: `${start} ${rival} can steal a Joker with ${describeMove(reply)} but can’t score immediately.` };
   const answer = play(next, reply);
   const lead = answer.scores[next.turn] - answer.scores[seat];

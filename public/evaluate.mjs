@@ -1,4 +1,5 @@
 import { DECK, SIZE, moves, placement, play, preview, rankOf } from './game.mjs';
+import { describeMove, replyContrast } from './insights.mjs';
 
 // A synthetic stock, never the match's queue. Rank order also makes the samples
 // invariant under a change of suits. Recycled cards stay separate until needed.
@@ -308,11 +309,30 @@ function analyse(view, level) {
   return options.sort((a,b) => Number(b.forced) - Number(a.forced) || compare(b,a));
 }
 
-export function extremeMove(view) {
+function extremeReason(view, top, second) {
+  const contrast = second && replyContrast(view, top.move, second.move);
+  if (top.forced) return contrast || 'It found a way to guarantee a win regardless of the draw.';
+  if (contrast && Math.abs(equity(top) - equity(second)) > 1e-9) return contrast;
+  if (!second) return 'All its legal choices were equivalent.';
+  if (Math.abs(equity(top) - equity(second)) <= 1e-9) {
+    if (top.worst !== second.worst) return 'With the same expected result, it preferred the safer worst case it found.';
+    if (top.value !== second.value) return 'The expected results tied, so it chose the better average score difference.';
+    return 'Its top choices tied on both outcome and score, so it took the first.';
+  }
+  const chance = o => `${(100 * o.win).toFixed(1)}% win, ${(100 * o.draw).toFixed(1)}% draw`;
+  return `It estimated ${chance(top)} here versus ${chance(second)} for ${describeMove(second.move)}.`;
+}
+
+export function extremeMove(view, explain) {
   if (view.turn === null) return null;
   const legal = moves(view);
-  if (legal.length === 1) return legal[0];
-  return analyse(view, 'extreme')[0].move;
+  if (legal.length === 1) {
+    explain?.('It had no other legal move.');
+    return legal[0];
+  }
+  const [top, second] = analyse(view, 'extreme');
+  explain?.(extremeReason(view, top, second));
+  return top.move;
 }
 
 // Compare paired batches: a lucky seed for one line is also used for its

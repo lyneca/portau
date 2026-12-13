@@ -2,8 +2,8 @@ import { label, moves, play, visibleState, preview, rankOf, SIZE } from './game.
 import { strategy } from './strategy.mjs';
 import { continuation, examplePlan, tradePlan } from './continuation.mjs';
 import { annotate } from './glossary.mjs';
-import { completed, updates, failed, run } from './history.mjs';
-import { historyReport, local, matchReport, signed, turnOdds } from './report.mjs';
+import { completed, updates, failed, run, historyRecord } from './history.mjs';
+import { historyReport, local, matchList, matchReport, signed, turnOdds } from './report.mjs';
 import { summarize } from './stats.mjs';
 import { biggestMisses, describeMove, swingBreakdown, turningPoints } from './insights.mjs';
 
@@ -288,10 +288,11 @@ function deckVariant(state, randomize) {
   return { ...state, reserve };
 }
 
-export function setupReview({ board, face, practice, close }) {
+export function setupReview({ board, face, practice, close, readStory }) {
   const dialog = $('review');
   const page = $('review-page');
   let match, index, tab, scope, comparison, historyOnly;
+  let filter = 'all', historyPage = 0;
   let line;
   let overview, reviewSeat;
   let proofWorker;
@@ -438,7 +439,8 @@ export function setupReview({ board, face, practice, close }) {
       if (!match.hindsight) startProof();
       page.innerHTML = winChart(match, index);
     }
-    else if (tab === 'history') page.innerHTML = historyReport(scope);
+    else if (tab === 'history') page.innerHTML = scope ?
+      `<button class="link-row" data-list>‹ Match list</button>${historyReport(scope)}` : matchList(filter, historyPage);
     else {
       match.stats ??= summarize(match.states, match.plays);
       page.innerHTML = matchReport(match, tab === 'luck');
@@ -448,7 +450,7 @@ export function setupReview({ board, face, practice, close }) {
         if (expanded.has(summary.textContent)) summary.parentElement.open = true;
       }
     }
-    annotate(page);
+    if (tab !== 'history' || scope) annotate(page);
     status();
     page.scrollTop = scroll;
     if (barFocused && tab === 'moves') $('move-bars').children[index].focus({ preventScroll: true });
@@ -483,11 +485,16 @@ export function setupReview({ board, face, practice, close }) {
         gradeBar($('move-bars').children[i], i, match.names[match.states[i].turn], match.results[i]);
       }
       status();
-    } else if (tab === 'luck') status();
+    } else if (tab === 'luck' || (tab === 'history' && !scope && detail)) status();
     else render(false);
   });
   dialog.onclose = close;
-  $('show-history').onclick = () => { scope = 'cpu'; open(true); };
+  function resetList() {
+    scope = null;
+    filter = 'all';
+    historyPage = 0;
+  }
+  $('show-history').onclick = () => { resetList(); open(true); };
   $('review-close').onclick = () => dialog.close();
   page.onkeydown = event => {
     if (event.target.parentElement?.id !== 'move-bars') return;
@@ -507,6 +514,19 @@ export function setupReview({ board, face, practice, close }) {
     const button = event.target.closest('button');
     if (!button) return;
     const data = button.dataset;
+    if (data.tab === 'history') resetList();
+    if (data.list !== undefined) { scope = null; render(); }
+    if (data.filter) { filter = data.filter; historyPage = 0; render(); }
+    if (data.page !== undefined) { historyPage = Number(data.page); render(); }
+    if (data.game !== undefined) {
+      historyRecord(Number(data.game)).then(game => {
+        if (!dialog.open || tab !== 'history') return;
+        if (!game) throw new Error('Missing game');
+        readStory(game, local(game.mode) ? ['Player 1','Player 2'] : ['You','CPU']);
+      }).catch(() => {
+        button.textContent = 'Could not open this story. Tap to retry.';
+      });
+    }
     if (data.tab) { line = null; tab = data.tab; overview = false; render(); }
     if (data.retryProof !== undefined) { startProof(); render(false); }
     if (data.turn !== undefined) {
@@ -547,7 +567,7 @@ export function setupReview({ board, face, practice, close }) {
       overview = undefined;
       line = null;
       match.names = local(record.mode) ? ['Player 1', 'Player 2'] : ['You', 'CPU'];
-      scope = local(record.mode) ? 'first' : 'cpu';
+      resetList();
       tab = 'moves';
       comparison = 1;
       index = 0;

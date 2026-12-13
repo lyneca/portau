@@ -6,12 +6,14 @@ import { setupReview } from './review.mjs';
 import { describeMove, explain } from './insights.mjs';
 import { strategy } from './strategy.mjs';
 import { tradePlan } from './continuation.mjs';
+import { matchStory } from './story.mjs';
+import { annotate } from './glossary.mjs';
 
 const $ = id => document.getElementById(id);
 const key = 'portau.match.v3';
 const modes = ['local', 'tabletop', 'easy', 'normal', 'hard', 'very-hard', 'extreme'];
 let record, state, selected, last, timer, cpuWorker;
-let replay, replayTimer;
+let replay, archivedReplay, replayTimer;
 let original;
 let suggestion;
 $('tutor').onclick = () => {
@@ -46,6 +48,7 @@ function restore() {
   }
   if (handoff && last.kind === 'trade') return false;
   record = { mode, starter, order, plays, handoff, tutor: data.tutor === true };
+  if (Array.isArray(data.reasons)) record.reasons = data.reasons.slice(0, plays.length);
   $('tutor').setAttribute('aria-checked', record.tutor);
   return true;
 }
@@ -136,7 +139,12 @@ function tutorTurn() {
 
 // CPU decisions and tutor suggestions run on opposite turns.
 function decide(view, level, receive) {
-  const fallback = () => receive(chooseMove(view, level));
+  const explain = cpu();
+  const fallback = () => {
+    let reason;
+    const move = chooseMove(view, level, Math.random, explain ? text => { reason = text; } : undefined);
+    receive(move, reason);
+  };
   if (level !== 'extreme' || !window.Worker) return fallback();
   try {
     cpuWorker = new Worker(new URL('./extreme-worker.mjs', import.meta.url), { type: 'module' });
@@ -149,9 +157,9 @@ function decide(view, level, receive) {
     if (worker !== cpuWorker || current !== state) return;
     cancelCpu();
     if (event.type === 'error') fallback();
-    else receive(event.data);
+    else receive(event.data.move, event.data.reason);
   };
-  worker.postMessage(view);
+  worker.postMessage({ view, explain });
 }
 
 function schedule() {
@@ -160,7 +168,7 @@ function schedule() {
   if (!cpu()) return tutorTurn();
   const current = state;
   timer = setTimeout(() => {
-    if (current === state) decide(visibleState(current), record.mode, commit);
+    if (current === state) decide(visibleState(current), record.mode, (move, reason) => commit(move, undefined, reason));
   }, 450);
 }
 
@@ -172,9 +180,10 @@ function apply(move) {
   return true;
 }
 
-function commit(move, drop) {
+function commit(move, drop, reason) {
   const remaining = state.reserve.length;
   if (!apply(move)) return;
+  if (reason) (record.reasons ??= [])[record.plays.length] = reason;
   record.plays.push(move);
   if (state.turn === null && !original) review.complete(record);
   record.handoff = record.mode === 'local' && state.turn !== null && last.kind !== 'trade';
@@ -279,58 +288,115 @@ function stopReplay() {
 
 function scheduleReplay() {
   clearTimeout(replayTimer);
-  if (!replay?.playing || document.hidden || document.querySelector('dialog[open]')) return;
-  replayTimer = setTimeout(() => seekReplay(replay.position + 1, true), 1500);
+  const active = archivedReplay ?? replay;
+  if (!active?.playing || document.hidden || (!archivedReplay && document.querySelector('dialog[open]'))) return;
+  const words = active.lines[active.position].split(' ').length;
+  replayTimer = setTimeout(() => active.seek(active.position + 1, true), Math.max(1500, words * 300));
+}
+
+function createReplay(source, players, lines, track, caption, controls) {
+  controls.replaceChildren($('replay-controls').content.cloneNode(true));
+  const hands = controls.querySelector('.replay-hands');
+  const step = controls.querySelector('.step');
+  const previous = controls.querySelector('.previous');
+  const next = controls.querySelector('.next');
+  const playback = controls.querySelector('.playback');
+  const { plays } = source;
+  const initial = source.initial ?? deal(source.order, source.starter);
+  const player = { position: 0, playing: false, seek, lines };
+  let game = initial, mover;
+
+  function seek(position, playing = false) {
+    if (position < player.position) {
+      player.position = 0;
+      game = initial;
+      mover = undefined;
+    }
+    while (player.position < position) {
+      mover = game.turn;
+      game = play(game, plays[player.position++]);
+    }
+    const end = position === plays.length;
+    player.playing = playing && !end;
+    drawBoard(game, false, null, track);
+    const rank = plays[position - 1]?.rank;
+    if (rank) track.children[rank - 1].classList.add('played');
+    caption.textContent = lines[position];
+    hands.innerHTML = game.hands.map((hand, seat) => {
+      const cards = hand.map(card => {
+        const suit = Math.floor((card - 1) / SIZE);
+        return `<span class="card ${suit % 2 ? 'red' : ''}" role="img" aria-label="${label(rankOf(card))}${suits[suit] ?? ''}">${face(card)}</span>`;
+      }).join('');
+      return `<div class="${seat === mover ? 'mover' : ''}">${players[seat]}: ${game.scores[seat]}<div class="cards">${cards}</div></div>`;
+    }).join('');
+    step.textContent = `${position} / ${plays.length}`;
+    previous.disabled = !position;
+    next.disabled = end;
+    playback.textContent = end ? 'Replay' : player.playing ? 'Pause' : position ? 'Resume' : 'Play';
+    scheduleReplay();
+  }
+
+  previous.onclick = () => seek(player.position - 1);
+  next.onclick = () => seek(player.position + 1);
+  playback.onclick = () => {
+    if (player.position === plays.length) seek(0, true);
+    else {
+      player.playing = !player.playing;
+      playback.textContent = player.playing ? 'Pause' : 'Resume';
+      scheduleReplay();
+    }
+  };
+  return player;
 }
 
 function seekReplay(position, playing = false) {
-  if (!replay || position < replay.position) {
-    replay = { position: 0, game: record.initial ?? deal(record.order, record.starter), entry: null };
-  }
-  while (replay.position < position) {
-    const move = record.plays[replay.position++];
-    const game = replay.game;
-    replay.entry = { seat: game.turn, move, ...preview(game, move) };
-    replay.game = play(game, move);
-  }
-  replay.playing = playing && position < record.plays.length;
-  showReplay();
+  replay = createReplay(record, [shortName(0), shortName(1)], story, $('track'), $('last'), $('replay'));
+  replay.seek(position, playing);
 }
-
-function showReplay() {
-  const { game, entry, position, playing } = replay;
-  const end = position === record.plays.length;
-  drawBoard(game);
-  const rank = entry?.move.rank;
-  if (rank) $('track').children[rank - 1].classList.add('played');
-  $('last').textContent = describeLast(game, entry);
-  $('replay-hands').innerHTML = game.hands.map((hand, seat) => {
-    const who = shortName(seat);
-    const cards = hand.map(card => {
-      const suit = Math.floor((card - 1) / SIZE);
-      return `<span class="card ${suit % 2 ? 'red' : ''}" role="img" aria-label="${label(rankOf(card))}${suits[suit] ?? ''}">${face(card)}</span>`;
-    }).join('');
-    return `<div class="${seat === entry?.seat ? 'mover' : ''}">${who}: ${game.scores[seat]}<div class="cards">${cards}</div></div>`;
-  }).join('');
-  $('step').textContent = `${position} / ${record.plays.length}`;
-  $('previous').disabled = !position;
-  $('next').disabled = end;
-  $('playback').textContent = end ? 'Replay' : playing ? 'Pause' : 'Resume';
-  $('playback').disabled = false;
-  scheduleReplay();
-}
-
-$('previous').onclick = () => seekReplay(replay.position - 1);
-$('next').onclick = () => seekReplay(replay.position + 1);
-$('playback').onclick = () => {
-  if (replay.position === record.plays.length) seekReplay(0, true);
-  else {
-    replay.playing = !replay.playing;
-    $('playback').textContent = replay.playing ? 'Pause' : 'Resume';
-    scheduleReplay();
-  }
-};
 document.addEventListener('visibilitychange', scheduleReplay);
+
+let story;
+$('read-story').onclick = () => showStory(record, story);
+
+function showStory(game, lines, players) {
+  const body = $('story-body');
+  const paragraphs = [lines[0]];
+  let turn = '';
+  game.plays.forEach((move, i) => {
+    turn += lines[i + 1];
+    if (move.trade) turn += ' ';
+    else {
+      paragraphs.push(turn);
+      turn = '';
+    }
+  });
+  body.replaceChildren(...paragraphs.map(text => {
+    const p = document.createElement('p');
+    p.textContent = text;
+    return p;
+  }));
+  annotate(body);
+  $('story-title').textContent = players ? 'Match replay' : 'Match story';
+  openDialog('story');
+  if (players) {
+    const panel = document.createElement('section');
+    panel.id = 'archive-replay';
+    panel.innerHTML = `<div class="archive-board" aria-label="Playing board"></div>
+      <div class="archive-controls"></div><p class="archive-caption"></p><h4>Match story</h4>`;
+    body.prepend(panel);
+    archivedReplay = createReplay(game, players, lines, panel.querySelector('.archive-board'),
+      panel.querySelector('.archive-caption'), panel.querySelector('.archive-controls'));
+    archivedReplay.seek(0, true);
+  }
+  body.scrollTop = 0;
+}
+$('story').onclose = () => {
+  if (archivedReplay) {
+    archivedReplay = null;
+    $('archive-replay').remove();
+  }
+  scheduleReplay();
+};
 
 function render(view) {
   suggestion = null;
@@ -350,9 +416,12 @@ function render(view) {
   const win = winner(view);
   $('game').classList.toggle('finished', over);
   if (over) {
-    $('scores').innerHTML = view.scores.map((points, i) =>
-      `<div class="${win === i ? 'winner' : ''}">${name(i)}<strong>${points}</strong></div>`
-    ).join('');
+    story = matchStory(record.initial ?? deal(record.order, record.starter), record.plays, [shortName(0), shortName(1)], record.reasons);
+    view.scores.forEach((points, i) => {
+      const score = $(i ? 'second-score' : 'first-score');
+      score.classList.toggle('winner', win === i);
+      score.innerHTML = `${name(i)}<strong>${points}</strong>`;
+    });
   }
   $('turn').textContent = over ? win === -1 ? 'Draw' : local() ? `${name(win)} wins` : win === human() ? 'You win' : 'House wins'
     : record.handoff ? `Pass to ${name(view.turn)}` : cpu() ? 'CPU is thinking…' : local() ? `${name(view.turn)}’s turn` : original ? 'Practice' : 'Your turn';
@@ -360,12 +429,7 @@ function render(view) {
   $('last').textContent = describeLast(view);
   $('result').hidden = !over;
   $('replay').hidden = !over;
-  if (over) {
-    $('replay-hands').replaceChildren();
-    $('step').textContent = '';
-    $('playback').textContent = 'Pause';
-    $('previous').disabled = $('playback').disabled = $('next').disabled = true;
-  }
+  if (over) $('replay').replaceChildren();
   $('action').hidden = over;
   $('action').style.visibility = record.handoff ? 'hidden' : '';
   for (const id of ['top', 'bottom']) {
@@ -512,6 +576,9 @@ function practice(initial) {
 
 const review = setupReview({
   face, practice,
+  readStory(game, players) {
+    showStory(game, matchStory(deal(game.order, game.starter), game.plays, players, game.reasons), players);
+  },
   board: (view, track) => drawBoard(view, false, null, track),
   close() {
     if (replay) scheduleReplay();

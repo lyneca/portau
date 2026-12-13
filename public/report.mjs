@@ -119,6 +119,42 @@ function totals(entries, seat) {
   };
 }
 
+const pageSize = 10;
+const timestamp = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+
+export function matchList(filter, page) {
+  const filters = { all: 'All', cpu: 'Vs CPU', local: 'Two players' };
+  const matches = [];
+  let count = 0, hasReplay = false;
+  for (let i = history.length - 1; i >= 0; i--) {
+    const entry = history[i];
+    const two = local(entry.mode);
+    if (filter !== 'all' && two !== (filter === 'local')) continue;
+    if (count++ < page * pageSize || matches.length === pageSize) continue;
+    const [a,b] = entry.scores;
+    const result = a === b ? 'Draw' : two ? `Player ${a > b ? 1 : 2} won` : a > b ? 'You won' : 'CPU won';
+    const mode = two ? entry.mode === 'local' ? 'Pass the phone' : 'Tabletop' : modes[entry.mode] ?? 'CPU';
+    const date = Number.isFinite(entry.finished) ? timestamp.format(entry.finished) : `Match ${i+1}`;
+    const playable = entry.pending || entry.record || entry.gameId;
+    if (playable) hasReplay = true;
+    const row = `<span><b>${result}</b><small>${date}</small></span>
+      <span><strong>${a}–${b}</strong><small>${mode}</small></span>`;
+    const style = `class="history-row" data-winner="${a === b ? 'draw' : a > b ? 'first' : 'second'}"`;
+    matches.push(playable ? `<button ${style} data-game="${i}">${row}<span aria-hidden="true">›</span></button>` :
+      `<div ${style}>${row}</div>`);
+  }
+  return `<div class="switches">${Object.entries(filters).map(([key,label]) =>
+    `<button data-filter="${key}" aria-pressed="${filter === key}">${label}</button>`).join('')}</div>
+    ${stored ? '' : '<p>Storage unavailable. New results may not persist.</p>'}
+    <h4>${count} ${count === 1 ? 'match' : 'matches'} on this device</h4>
+    ${count ? `<p class="history-key">Scores: ${filter === 'cpu' ? 'you – CPU' : filter === 'local' ? 'Player 1 – Player 2' : 'you – CPU or Player 1 – Player 2'}</p>` : '<p>Completed games will appear here.</p>'}
+    ${count ? `<p class="history-key">${hasReplay ? 'Select a match marked › to watch the replay.' : 'Only scores were saved for these matches.'}</p>` : ''}
+    ${matches.join('')}
+    ${count > pageSize ? `<div class="switches history-pages"><button data-page="${page-1}" ${page ? '' : 'disabled'}>‹ Newer</button>
+      <span>${page+1} / ${Math.ceil(count/pageSize)}</span><button data-page="${page+1}" ${(page+1)*pageSize >= count ? 'disabled' : ''}>Older ›</button></div>` : ''}
+    <button class="link-row" data-scope="${filter === 'local' ? 'first' : 'cpu'}">View statistics ›</button>`;
+}
+
 export function historyReport(scope) {
   const seat = scope === 'second' ? 1 : 0;
   const entries = history.filter(entry => local(entry.mode) === (scope !== 'cpu'));

@@ -1,11 +1,11 @@
 const scope = self.registration.scope;
 const prefix = scope + 'span-v';
-const version = prefix + '60';
+const version = prefix + '67';
 const shell = ['./index.html', './styles.css', './game.mjs', './cpu.mjs', './app.mjs', './motion.mjs',
   './review.css', './review.mjs', './report.mjs', './analysis-worker.mjs', './history.mjs', './insights.mjs',
   './glossary.css', './glossary.mjs', './strategy.mjs', './continuation.mjs',
   './evaluate.mjs', './extreme-worker.mjs', './stats.mjs', './feedback.mjs', './fraunces.woff2',
-  './hindsight.mjs', './hindsight-worker.mjs',
+  './hindsight.mjs', './hindsight-worker.mjs', './story.mjs',
   './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', event => {
