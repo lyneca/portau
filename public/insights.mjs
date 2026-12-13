@@ -87,6 +87,22 @@ export function swingBreakdown(match, previous, turn) {
   return steps;
 }
 
+// Results are indexed by position: 0 is the deal, i+1 follows decision i.
+export function turningPoints(states, positions, seat) {
+  const changes = [];
+  let lastWin, lost;
+  for (let i = 0; i < states.length - 1; i++) {
+    if (!positions[i]) continue;
+    const before = positions[i].winner, after = positions[i+1].winner;
+    if (before === seat && states[i].turn === seat) lastWin = i;
+    if (before === after) continue;
+    if (after === 1-seat) lost = i;
+    else lost = undefined;
+    changes.push({ i, before, after });
+  }
+  return { changes, lastWin, lost };
+}
+
 function actionText(view, move, past) {
   if (move.redraw) return past ? 'skipped the turn for four new cards' : 'skip the turn for four new cards';
   if (move.trade) return `${past ? 'traded' : 'trade'} ${cardName(move.trade)}`;

@@ -5,7 +5,7 @@ import { annotate } from './glossary.mjs';
 import { completed, updates, failed, run } from './history.mjs';
 import { historyReport, local, matchReport, signed, turnOdds } from './report.mjs';
 import { summarize } from './stats.mjs';
-import { biggestMisses, describeMove, swingBreakdown } from './insights.mjs';
+import { biggestMisses, describeMove, swingBreakdown, turningPoints } from './insights.mjs';
 
 const $ = id => document.getElementById(id);
 const options = ['Before', 'Played', 'Best'];
@@ -66,6 +66,47 @@ function swingReport(match, turns, selected) {
   </section>`;
 }
 
+function hindsightReport(match, turns, selected) {
+  const { positions, scores, error, remaining } = match.hindsight;
+  const { names, states, plays } = match;
+  const outcome = seat => seat === -1 ? 'Draw' : seat === 0 ? (names[0] === 'You' ? 'You win' : 'Player 1 wins') :
+    (names[1] === 'CPU' ? 'CPU wins' : 'Player 2 wins');
+  const opening = positions[0];
+  const { changes, lastWin, lost } = turningPoints(states, positions, 0);
+  const changeText = ({i, before, after}) => {
+    const actor = names[states[i].turn];
+    const action = describeMove(plays[i]);
+    const alternative = describeMove(positions[i].move);
+    return `<button class="link-row" data-index="${i}"><b>Move ${i+1} · ${actor} · ${action}</b><br>
+      ${outcome(before)} → ${outcome(after)}. ${alternative} would have kept the ${before === -1 ? 'draw' : 'win'}.</button>`;
+  };
+  const start = selected ? turns[selected-1].i + 1 : 0;
+  const end = turns[selected].i + 1;
+  const from = positions[start], to = positions[end];
+  const here = changes.filter(c => c.i >= start && c.i < end);
+  const player = names[0] === 'You' ? 'you' : 'Player 1';
+  const openingText = !opening ? '' : opening.winner === 0 ? `From the deal, ${player} could force a win without an opponent mistake.` :
+    opening.winner === -1 ? `From the deal, ${player} could guarantee a draw. Winning required an opponent mistake.` :
+    `From the deal, ${player} could not avoid defeat against perfect play.`;
+  return `<section class="hindsight"><h4>Perfect Hindsight</h4>
+    <p>Both sides know the deck order. This doesn’t affect move grades.</p>
+    <div class="proof-strip" role="group" aria-label="Perfect play after each turn">${turns.map(({i},k) => {
+      const result = positions[i+1];
+      const title = `Turn ${k+1}: ${result ? outcome(result.winner) : 'Solving'}`;
+      return `<button data-turn="${i}" aria-label="${title}" title="${title}" aria-pressed="${k===selected}" data-result="${result?.winner}">${result ? ['D','1','2'][result.winner+1] : '·'}</button>`;
+    }).join('')}</div>
+    <div class="probability-legend"><span>1 · ${names[0]}</span><span>D · Draw</span><span>2 · ${names[1]}</span></div>
+    ${to ? `<p><b>Turn ${selected+1}:</b> ${from ? `${outcome(from.winner)} → ` : ''}${outcome(to.winner)}</p>` : ''}
+    ${here.map(changeText).join('')}
+    ${error ? '<p>Analysis interrupted.</p><button data-retry-proof>Retry</button>' : !scores ? `<p role="status">${remaining ? `Solving backwards · ${remaining} decisions left` : 'Calculating the perfect-play score…'}</p>` : ''}
+    ${opening ? `<p>${openingText}</p>` : ''}
+    ${scores ? `<p>One perfect-play score: <b>${names[0]} ${scores[0]} – ${scores[1]} ${names[1]}</b>. Other scores can give the same outcome.</p>` : ''}
+    ${lastWin !== undefined ? `<button class="link-row" data-index="${lastWin}">Last chance to force a win · Move ${lastWin+1} ›</button>` : opening ? `<p>No decision gave ${player} a forced win.</p>` : ''}
+    ${lost !== undefined ? `<button class="link-row" data-index="${lost}">Loss became unavoidable against perfect play · Move ${lost+1} ›</button>` : ''}
+    ${changes.length ? `<details><summary>Turning points (${changes.length})</summary>${changes.map(changeText).join('')}</details>` : ''}
+  </section>`;
+}
+
 function winChart(match, index) {
   const turns = turnOdds(match);
   const selected = turns.findIndex(t => t.i >= index);
@@ -97,7 +138,8 @@ function winChart(match, index) {
     ${biggest && biggest !== selected ? `<button class="link-row" data-turn="${turns[biggest].i}">Biggest swing · Turn ${biggest+1} · ${magnitude > 0 ? '+' : ''}${magnitude} percentage points ›</button>` : ''}
     <details><summary>How to read the chart</summary>
       <p>Each column adds up to 100%. ${match.names[0] === 'You' ? 'Your chance of winning is' : 'Player 1’s chance of winning is'} at the bottom. A draw is in the middle. ${match.names[1] === 'CPU' ? 'The CPU’s' : 'Player 2’s'} chance is at the top.</p>
-      <p>The review estimates the outcome before seeing the next draw. Striped columns are still being analysed. Rounded percentages can hide small chances.</p></details>`;
+      <p>The review estimates the outcome before seeing the next draw. Striped columns are still being analysed. Rounded percentages can hide small chances.</p></details>
+    ${hindsightReport(match, turns, selected)}`;
 }
 
 function gradeBar(button, i, name, grade) {
@@ -252,6 +294,36 @@ export function setupReview({ board, face, practice, close }) {
   let match, index, tab, scope, comparison, historyOnly;
   let line;
   let overview, reviewSeat;
+  let proofWorker;
+  function startProof() {
+    const proof = match.hindsight = { positions: [], remaining: match.plays.length };
+    const refresh = () => {
+      if (dialog.open && tab === 'odds') render(false);
+    };
+    const interrupted = () => {
+      proofWorker?.terminate();
+      proofWorker = null;
+      proof.error = true;
+      refresh();
+    };
+    try {
+      const worker = proofWorker = new Worker(new URL('./hindsight-worker.mjs', import.meta.url), { type: 'module' });
+      worker.onerror = () => { if (worker === proofWorker) interrupted(); };
+      worker.onmessage = ({data}) => {
+        if (worker !== proofWorker) return;
+        if (data.scores) {
+          proof.scores = data.scores;
+          worker.terminate();
+          proofWorker = null;
+        } else {
+          proof.positions[data.index] = data;
+          proof.remaining = data.index;
+        }
+        refresh();
+      };
+      worker.postMessage({ initial: match.states[0], plays: match.plays });
+    } catch { interrupted(); }
+  }
 
   function highlights() {
     const misses = biggestMisses(match, reviewSeat);
@@ -362,7 +434,10 @@ export function setupReview({ board, face, practice, close }) {
       else movePage();
     }
     else if (tab === 'chart') page.innerHTML = advantage(match);
-    else if (tab === 'odds') page.innerHTML = winChart(match, index);
+    else if (tab === 'odds') {
+      if (!match.hindsight) startProof();
+      page.innerHTML = winChart(match, index);
+    }
     else if (tab === 'history') page.innerHTML = historyReport(scope);
     else {
       match.stats ??= summarize(match.states, match.plays);
@@ -433,11 +508,13 @@ export function setupReview({ board, face, practice, close }) {
     if (!button) return;
     const data = button.dataset;
     if (data.tab) { line = null; tab = data.tab; overview = false; render(); }
+    if (data.retryProof !== undefined) { startProof(); render(false); }
     if (data.turn !== undefined) {
       index = Number(data.turn);
       comparison = 1;
       render(false);
-      page.querySelector('.probability-bars [aria-pressed=true]').focus({ preventScroll: true });
+      const chart = button.closest('.proof-strip') ? '.proof-strip' : '.probability-bars';
+      page.querySelector(`${chart} [aria-pressed=true]`).focus({ preventScroll: true });
     }
     if (data.player !== undefined) { reviewSeat = Number(data.player); render(); }
     if (data.all !== undefined) select(index);
@@ -464,6 +541,8 @@ export function setupReview({ board, face, practice, close }) {
   });
   return {
     complete(record) {
+      proofWorker?.terminate();
+      proofWorker = null;
       match = completed(record);
       overview = undefined;
       line = null;

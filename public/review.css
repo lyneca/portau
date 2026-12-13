@@ -128,6 +128,16 @@
 .probability-legend > span:first-child { color: var(--first) }
 .probability-legend > span:last-child { color: var(--second) }
 .probability-plot { display: flex; gap: 6px; height: clamp(115px,30dvh,268px); margin: 0 4px 28px }
+.hindsight { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--rule) }
+.proof-strip { display: flex; gap: 2px; margin: 12px 2px 6px }
+#review .proof-strip button {
+  flex: 1; min-width: 0; padding: 0; border-radius: 2px; font: bold 12px system-ui;
+  background: #092d25; color: var(--quiet); border: none;
+}
+#review .proof-strip [data-result="0"] { background: var(--first); color: var(--ink) }
+#review .proof-strip [data-result="1"] { background: var(--second); color: var(--ink) }
+#review .proof-strip [data-result="-1"] { background: var(--ivory); color: var(--ink) }
+#review .proof-strip [aria-pressed=true] { outline: 2px solid var(--brass); outline-offset: 1px; z-index: 1 }
 .probability-bars { flex: 1; display: flex; position: relative; background: #092d25 }
 .probability-bars::after {
   content: ''; position: absolute; inset: 0; pointer-events: none;
