@@ -9,6 +9,8 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./icon-192.png">
 <link rel="stylesheet" href="./styles.css">
+<link rel="stylesheet" href="./review.css">
+<link rel="stylesheet" href="./glossary.css">
 <script type="module" src="./app.mjs"></script>
 </head>
 <body>
@@ -25,6 +27,14 @@
     <button data-mode="normal">Normal</button>
     <button data-mode="hard">Hard</button>
     <button data-mode="very-hard">Very Hard</button>
+    <button data-mode="extreme" aria-label="Extreme" aria-describedby="extreme-tip">
+      <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24">
+        <path id="skull" fill="currentColor" fill-rule="evenodd" d="M12 1C6 1 2 5 2 11q0 5 5 6v4q0 2 2 2h1v-4h1v4h2v-4h1v4h1q2 0 2-2v-4q5-1 5-6C22 5 18 1 12 1ZM5 11a3 3 0 1 0 6 0 3 3 0 1 0-6 0Zm8 0a3 3 0 1 0 6 0 3 3 0 1 0-6 0Zm-1 3-1.5 3h3Z"/>
+      </svg>
+      Extreme
+      <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24"><use href="#skull"/></svg>
+      <span id="extreme-tip" role="tooltip">The house plays fair, but it won’t hold back.</span>
+    </button>
     <h2>Two players</h2>
     <button data-mode="local">Pass the phone</button>
     <button data-mode="tabletop">Tabletop</button>
@@ -65,15 +75,38 @@
       </div>
       <div id="result" hidden>
         <div id="scores"></div>
+        <button id="review-match">Review match</button>
         <button class="primary" id="rematch">Rematch</button><button id="home">Main menu</button>
       </div>
   </div>
 </section>
 <p id="warning" hidden>Storage unavailable. Closing this page loses progress.</p>
 </main>
+<dialog id="review" aria-labelledby="review-title">
+  <header>
+    <h3 id="review-title">Match review</h3>
+    <button id="review-close" class="plain">Done</button>
+  </header>
+  <div id="review-tabs" role="group" aria-label="Review sections">
+    <button data-tab="moves">Moves</button>
+    <button data-tab="chart">Chart</button>
+    <button data-tab="odds">Win %</button>
+    <button data-tab="stats">Stats</button>
+    <button data-tab="luck">Luck</button>
+    <button data-tab="history">History</button>
+  </div>
+  <div id="review-page" tabindex="0"></div>
+  <div id="review-status" role="status"></div>
+</dialog>
+<dialog id="extreme-warning" aria-labelledby="extreme-title">
+  <h3 id="extreme-title">Extreme</h3>
+  <p>The house plays fair, but it won’t hold back.</p>
+  <form method="dialog"><button>Back</button><button class="primary" id="start-extreme">Play Extreme</button></form>
+</dialog>
 <dialog id="settings">
   <h3>Settings</h3>
   <button id="feedback" aria-pressed="false">Sound &amp; vibration</button>
+  <button id="show-history">Match history</button>
   <div id="installation" hidden>
     <button id="install" hidden>Install portau</button>
     <p id="instructions">To install, choose Install or Add to Home screen in your browser menu.</p>

@@ -1,11 +1,16 @@
 const scope = self.registration.scope;
 const prefix = scope + 'span-v';
-const version = prefix + '33';
+const version = prefix + '51';
 const shell = ['./index.html', './styles.css', './game.mjs', './cpu.mjs', './app.mjs', './motion.mjs',
-  './feedback.mjs', './fraunces.woff2', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
+  './review.css', './review.mjs', './report.mjs', './analysis-worker.mjs', './history.mjs', './insights.mjs',
+  './glossary.css', './glossary.mjs', './strategy.mjs', './continuation.mjs',
+  './evaluate.mjs', './extreme-worker.mjs', './stats.mjs', './feedback.mjs', './fraunces.woff2',
+  './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', event => {
-  event.waitUntil(caches.open(version).then(cache => cache.addAll(shell)));
+  // Never seed a new shell with an earlier version from the HTTP cache.
+  event.waitUntil(caches.open(version).then(cache =>
+    cache.addAll(shell.map(path => new Request(path, { cache: 'reload' })))));
 });
 
 self.addEventListener('activate', event => {

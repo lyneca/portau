@@ -2,14 +2,17 @@ import { deal, play, moves, placement, preview, visibleState, shuffled, winner, 
 import { chooseMove } from './cpu.mjs';
 import { animateTable, enableDrag, snapshot } from './motion.mjs';
 import { enableFeedback, feedback, feedbackEnabled, setFeedback } from './feedback.mjs';
+import { setupReview } from './review.mjs';
 
 const $ = id => document.getElementById(id);
 const key = 'portau.match.v3';
-const modes = ['local', 'tabletop', 'easy', 'normal', 'hard', 'very-hard'];
-let record, state, selected, last, timer;
+const modes = ['local', 'tabletop', 'easy', 'normal', 'hard', 'very-hard', 'extreme'];
+let record, state, selected, last, timer, cpuWorker;
 let replay, replayTimer;
+let original;
 
 function save() {
+  if (original) return;
   try {
     if (state && state.turn !== null) localStorage.setItem(key, JSON.stringify(record));
     else localStorage.removeItem(key);
@@ -49,7 +52,8 @@ function start(mode, starter = Math.floor(Math.random() * 2)) {
 
 function menu() {
   stopReplay();
-  clearTimeout(timer);
+  original = null;
+  cancelCpu();
   state = record = null;
   save();
   $('game').hidden = true;
@@ -57,16 +61,40 @@ function menu() {
 }
 
 const local = () => record.mode === 'local' || record.mode === 'tabletop';
-const cpu = () => !local() && state.turn === 1;
-const name = seat => local() ? `Player ${seat + 1}` : seat ? `CPU (${record.mode.replace('-', ' ')})` : 'You';
+const human = () => record.practice ?? 0;
+const cpu = () => !local() && state.turn === 1 - human();
+const shortName = seat => local() ? `Player ${seat + 1}` : seat === human() ? 'You' : 'CPU';
+const name = seat => !local() && seat !== human() ? `CPU (${record.mode.replace('-', ' ')})` : shortName(seat);
 const locked = () => state.turn === null || record.handoff || cpu();
 
-function schedule() {
+function cancelCpu() {
   clearTimeout(timer);
+  cpuWorker?.terminate();
+  cpuWorker = null;
+}
+
+function schedule() {
+  cancelCpu();
   if (!state || !cpu() || document.querySelector('dialog[open]')) return;
   const current = state;
   timer = setTimeout(() => {
-    if (current === state) commit(chooseMove(visibleState(current), record.mode));
+    if (current !== state) return;
+    const view = visibleState(current);
+    const fallback = () => commit(chooseMove(view, record.mode));
+    if (record.mode !== 'extreme' || !window.Worker) return fallback();
+    try {
+      cpuWorker = new Worker(new URL('./extreme-worker.mjs', import.meta.url), { type: 'module' });
+    } catch {
+      return fallback();
+    }
+    const worker = cpuWorker;
+    worker.onmessage = worker.onerror = event => {
+      if (worker !== cpuWorker || current !== state) return;
+      cancelCpu();
+      if (event.type === 'error') fallback();
+      else commit(event.data);
+    };
+    worker.postMessage(view);
   }, 450);
 }
 
@@ -82,6 +110,7 @@ function commit(move, drop) {
   const remaining = state.reserve.length;
   if (!apply(move)) return;
   record.plays.push(move);
+  if (state.turn === null && !original) review.complete(record);
   record.handoff = record.mode === 'local' && state.turn !== null && last.kind !== 'trade';
   update(last.kind, drop, state.reserve.length > remaining);
 }
@@ -167,9 +196,9 @@ function cards(id, title, hand, legal, fresh) {
 }
 
 function describeLast(view, entry = last) {
-  if (!entry) return `Opening card: ${label(view.board.findIndex(Boolean) + 1)}`;
+  if (!entry) return original ? 'Practice against Very Hard' : `Opening card: ${label(view.board.findIndex(Boolean) + 1)}`;
   const { seat, kind, move, points } = entry;
-  const who = local() || !seat ? name(seat) : 'CPU';
+  const who = shortName(seat);
   if (kind === 'redraw') return `${who} drew four and skipped`;
   if (kind === 'trade') return `${who} traded ${label(rankOf(move.trade))} (−1)`;
   if (kind === 'steal') return `${who} took the Joker with ${label(move.rank)}`;
@@ -190,7 +219,7 @@ function scheduleReplay() {
 
 function seekReplay(position, playing = false) {
   if (!replay || position < replay.position) {
-    replay = { position: 0, game: deal(record.order, record.starter), entry: null };
+    replay = { position: 0, game: record.initial ?? deal(record.order, record.starter), entry: null };
   }
   while (replay.position < position) {
     const move = record.plays[replay.position++];
@@ -210,7 +239,7 @@ function showReplay() {
   if (rank) $('track').children[rank - 1].classList.add('played');
   $('last').textContent = describeLast(game, entry);
   $('replay-hands').innerHTML = game.hands.map((hand, seat) => {
-    const who = local() || !seat ? name(seat) : 'CPU';
+    const who = shortName(seat);
     const cards = hand.map(card => {
       const suit = Math.floor((card - 1) / SIZE);
       return `<span class="card ${suit % 2 ? 'red' : ''}" role="img" aria-label="${label(rankOf(card))}${suits[suit] ?? ''}">${face(card)}</span>`;
@@ -244,7 +273,10 @@ function render(view) {
   const tabletop = record.mode === 'tabletop' && !over;
   $('game').classList.toggle('tabletop', tabletop);
   $('game').classList.toggle('reversed', tabletop && view.turn === 1);
-  const bottom = record.mode === 'local' ? (over ? last.seat : record.handoff ? 1 - view.turn : view.turn) : 0;
+  const bottom = record.mode === 'local' ? (over ? last.seat : record.handoff ? 1 - view.turn : view.turn) : human();
+  $('exit').textContent = original ? '‹ Review' : '‹ Menu';
+  $('review-match').textContent = original ? 'Review' : 'Review match';
+  $('rematch').textContent = original ? 'Retry' : 'Rematch';
   const legal = locked() ? [] : moves(view);
   const win = winner(view);
   $('game').classList.toggle('finished', over);
@@ -253,8 +285,8 @@ function render(view) {
       `<div class="${win === i ? 'winner' : ''}">${name(i)}<strong>${points}</strong></div>`
     ).join('');
   }
-  $('turn').textContent = over ? win === -1 ? 'Draw' : local() ? `${name(win)} wins` : win === 0 ? 'You win' : 'House wins'
-    : record.handoff ? `Pass to ${name(view.turn)}` : cpu() ? 'CPU is thinking…' : local() ? `${name(view.turn)}’s turn` : 'Your turn';
+  $('turn').textContent = over ? win === -1 ? 'Draw' : local() ? `${name(win)} wins` : win === human() ? 'You win' : 'House wins'
+    : record.handoff ? `Pass to ${name(view.turn)}` : cpu() ? 'CPU is thinking…' : local() ? `${name(view.turn)}’s turn` : original ? 'Practice' : 'Your turn';
   $('ready').hidden = !record.handoff;
   $('last').textContent = describeLast(view);
   $('result').hidden = !over;
@@ -285,10 +317,10 @@ function render(view) {
   forecast(view);
 }
 
-function showSlotValues(board, drop) {
+function showSlotValues(board, drop, track = $('track')) {
   const projected = drop?.rank ? board.with(drop.rank - 1, drop.card) : board;
-  $('track').classList.toggle('projecting', projected !== board);
-  for (const slot of $('track').querySelectorAll('.empty')) {
+  track.classList.toggle('projecting', projected !== board);
+  for (const slot of track.querySelectorAll('.empty')) {
     const rank = Number(slot.dataset.slot);
     // The drop earns its current value; only the other slots see the new card.
     const { points } = placement(rank === drop?.rank ? board : projected, rank);
@@ -299,10 +331,10 @@ function showSlotValues(board, drop) {
   }
 }
 
-function drawBoard(view, dragging = false, p = null) {
+function drawBoard(view, dragging = false, p = null, track = $('track')) {
   const board = view.board;
   const wild = selected && !rankOf(selected.card);
-  $('track').innerHTML = board.map((card, i) => {
+  track.innerHTML = board.map((card, i) => {
     const rank = i + 1;
     const mark = dragging ? (preview(view, { card: selected.card, rank }) ? 'droppable' : '')
       : rank === selected?.rank ? 'target' : rank === p?.left || rank === p?.right ? 'bound' : '';
@@ -318,7 +350,7 @@ function drawBoard(view, dragging = false, p = null) {
     const motif = suit === 4 ? '<path d="M-9-5L-4 0 0-8 4 0 9-5 6 6H-6Z"/>' : `<path d="${suitPaths[suit]}"/>`;
     return `<span data-slot="${rank}" data-piece="${card}" class="${style} ${mark}" aria-label="${label(rank)}: ${symbol}">${label(rank)}<svg viewBox="-11 -11 22 22" aria-hidden="true">${motif}</svg></span>`;
   }).join('');
-  showSlotValues(board);
+  showSlotValues(board, null, track);
 }
 
 function forecast(view, dragging = false) {
@@ -392,11 +424,48 @@ $('confirm').onclick = () => {
 };
 $('trade').onclick = () => { if (!locked() && selected) commit({ trade: selected.card }); };
 $('ready').onclick = () => { record.handoff = false; update('swap'); };
-$('rematch').onclick = () => start(record.mode, 1 - record.starter);
+// Practice is a separate, unsaved match. Keep the reviewed deal and cursor intact.
+function practice(initial) {
+  stopReplay();
+  original ??= { record, state, last };
+  record = { mode: 'very-hard', practice: initial.turn, initial, plays: [], handoff: false };
+  state = initial;
+  selected = last = null;
+  update();
+}
+
+const review = setupReview({
+  face, practice,
+  board: (view, track) => drawBoard(view, false, null, track),
+  close() {
+    if (replay) scheduleReplay();
+  }
+});
+
+function openReview() {
+  cancelCpu();
+  clearTimeout(replayTimer);
+  if (original) {
+    stopReplay();
+    ({ record, state, last } = original);
+    original = selected = null;
+    render(visibleState(state));
+    seekReplay(record.plays.length);
+  }
+  review.open();
+}
+
+$('review-match').onclick = openReview;
+$('rematch').onclick = () => original ? practice(record.initial) : start(record.mode, 1 - record.starter);
 $('home').onclick = menu;
-for (const button of document.querySelectorAll('[data-mode]')) button.onclick = () => start(button.dataset.mode);
+for (const button of document.querySelectorAll('[data-mode]')) button.onclick = event => {
+  if (button.dataset.mode === 'extreme' && (event.pointerType === 'touch' || matchMedia('(hover: none)').matches)) {
+    openDialog('extreme-warning');
+  } else start(button.dataset.mode);
+};
+$('start-extreme').onclick = () => start('extreme');
 function openDialog(id, inverted = $('game').classList.contains('reversed') && !$('game').hidden) {
-  clearTimeout(timer);
+  cancelCpu();
   clearTimeout(replayTimer);
   $(id).classList.toggle('inverted', inverted);
   $(id).showModal();
@@ -414,9 +483,9 @@ $('feedback').onclick = () => {
   if (feedbackEnabled()) feedback('place', false);
 };
 showFeedback();
-$('exit').onclick = () => state.turn === null ? menu() : openDialog('leave');
+$('exit').onclick = () => original ? openReview() : state.turn === null ? menu() : openDialog('leave');
 $('quit').onclick = menu;
-for (const dialog of document.querySelectorAll('dialog')) dialog.onclose = () => {
+for (const dialog of document.querySelectorAll('#rules,#settings,#leave')) dialog.onclose = () => {
   schedule();
   scheduleReplay();
 };

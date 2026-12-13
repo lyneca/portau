@@ -148,6 +148,7 @@ test('CPU samples both ends and never sees the draw order', () => {
   assert.deepEqual(view, other);
   assert.deepEqual(chooseMove(view, 'hard'), chooseMove(other, 'hard'));
   assert.deepEqual(chooseMove(view, 'very-hard'), chooseMove(other, 'very-hard'));
+  assert.deepEqual(chooseMove(view, 'extreme'), chooseMove(other, 'extreme'));
 });
 
 test('Very Hard trades a blocked Ace before settling for two points', () => {
@@ -157,6 +158,16 @@ test('Very Hard trades a blocked Ace before settling for two points', () => {
   assert.deepEqual(chooseMove(view, 'hard'), move(10));
   assert.deepEqual(chooseMove(view, 'very-hard'), { trade:14 });
   assert.deepEqual(view, before);
+});
+
+test('Extreme closes a winning gap rather than spending a point or stealing', () => {
+  const view = { board: [1,2,53,4,null,6,7,8,9,10,11,12,13], turn: 1,
+    hands: [[18,19,20,21],[3,5,14,15]], scores: [20,14], trades: [4,4], discard: [], fresh: [] };
+  const choice = chooseMove(view, 'extreme');
+  assert.deepEqual(choice, move(5));
+  const result = play(view, choice);
+  assert.equal(winner(result), 1);
+  assert.equal(chooseMove(result, 'extreme'), null);
 });
 
 test('all policy pairs finish from either seat without losing cards', () => {

@@ -1,0 +1,158 @@
+#result { width: min(100%, 460px); grid-template-columns: 1.25fr 1fr 1fr; gap: 10px 6px }
+#result button { padding: 5px; font-size: clamp(13px, 3.6vw, 16px) }
+#review-match { color: var(--brass) }
+#review {
+  color: var(--ivory);
+  background: #103c31;
+  width: min(100%, 680px);
+  height: min(100dvh, 900px);
+  max-width: 100%;
+  max-height: 100dvh;
+  padding: max(4px,env(safe-area-inset-top)) 0 max(5px,env(safe-area-inset-bottom));
+  border: 1px solid var(--rule);
+  overflow: hidden;
+}
+#review[open] { display: flex; flex-direction: column }
+#review header { display: flex; align-items: center; justify-content: space-between; padding-inline: 14px }
+#review h3 { font-size: 22px }
+#review button {
+  margin: 0;
+  padding: 4px 7px;
+  border-color: var(--rule);
+  color: var(--ivory);
+  font: 540 14px/1.2 var(--type);
+}
+#review button:disabled { opacity: .45 }
+#review button[aria-pressed=true] { color: var(--ink); background: var(--brass); font-weight: 700 }
+#review-tabs, .switches { display: flex; gap: 5px }
+#review-tabs { padding: 1px 7px 6px; border-bottom: 1px solid var(--rule) }
+#review-tabs button, .switches button { flex: 1; padding-inline: 2px }
+#review-tabs button { border: 0; min-width: 0; font-size: clamp(11px,3.3vw,15px) }
+#review-page { min-height: 0; flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 10px clamp(10px,3vw,20px) 20px; scrollbar-width: thin }
+#review-page:focus { outline: none }
+#review-status:not(:empty) { font-size: 13px; padding: 4px; color: var(--brass); border-top: 1px solid var(--rule) }
+#review h4 { font-size: 19px; color: var(--brass); margin: 14px 0 8px }
+#review h4:first-child { margin-top: 2px }
+#review p { margin: 9px 0; color: var(--quiet); text-align: left; font: 15px/1.38 Georgia,serif }
+#review details { margin: 12px 0; text-align: left }
+#review summary { cursor: pointer; font-size: 14px; color: var(--brass); padding: 7px 0 }
+.strength-key { display: flex; align-items: center; gap: 12px; font-size: 13px; margin-bottom: 10px }
+.strength-key b:first-of-type { margin-left: auto }
+.strength-key b { color: var(--series) }
+#review { --first: #69dfbf; --second: #ffb36b }
+#review [data-seat="0"] { --series: var(--first) }
+#review [data-seat="1"] { --series: var(--second) }
+.first-seat { color: var(--first) }
+.second-seat { color: var(--second) }
+.point-value { color: var(--brass); font-weight: 700; white-space: nowrap }
+#review button[aria-pressed=true] span { color: inherit }
+.mini-card {
+  display: inline-block; min-width: 1.15em; padding: .06em .2em; border-radius: 3px;
+  font: bold .92em/1.2 Georgia, serif; vertical-align: .03em; text-align: center;
+  background: var(--ivory); color: var(--ink); box-shadow: 0 1px #b9ae94; white-space: nowrap;
+}
+.mini-card.red { color: #a22638 }
+.advice { text-align: left; border-left: 3px solid var(--series); margin: 14px auto; padding: 3px 12px; max-width: 58ch }
+.advice h5 { color: var(--series); font-size: 16px; margin: 0 }
+#review .advice p { margin: 6px 0 0 }
+#review .advice details { margin: 0; padding: 0; border: none }
+.chance-goal { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+#review .advice details p { font-size: 15px; color: var(--quiet) }
+#review-page [data-highlights] { margin-top: 10px }
+.strength-chart { display: flex; gap: 6px; height: clamp(60px,11dvh,96px) }
+.strength-scale { display: flex; flex-direction: column; justify-content: space-between; text-align: right; color: var(--quiet); font: 11px/0 system-ui }
+#move-bars {
+  flex: 1; display: flex; align-items: stretch; border-block: 1px solid var(--rule);
+  background: linear-gradient(var(--rule),var(--rule)) center/100% 1px no-repeat #092d25;
+}
+#review #move-bars button {
+  flex: 1 1 0; min-width: 0; min-height: 0; padding: 0; border: 0; border-radius: 0;
+  display: flex; align-items: end; justify-content: center; background: transparent;
+}
+#move-bars button::before {
+  content: ''; width: 72%; height: var(--quality, 0%); min-height: 2px;
+  background: var(--series); border-radius: 2px 2px 0 0;
+}
+#move-bars button[aria-busy=true]::before { height: 100%; opacity: .35; background: repeating-linear-gradient(-45deg,var(--series) 0 2px,transparent 2px 6px) }
+#review #move-bars button:hover { background: #fff2 }
+#review #move-bars [aria-current=true] { outline: 2px solid var(--ivory); outline-offset: -1px; background: #fff2 }
+.move-picker { display: flex; gap: 6px; align-items: center; justify-content: space-between; margin: 10px 0; font-size: clamp(12px,3.6vw,15px) }
+#review .move-picker button { font-size: 24px }
+#review-board { display: grid; grid-template-columns: repeat(14,minmax(0,1fr)); gap: 5px }
+#review-board [data-slot] { height: clamp(38px,6dvh,54px); font-size: 17px; grid-column: span 2 }
+#review-board [data-slot]:nth-child(8) { grid-column: 2 / span 2 }
+#review-board [data-points='2'] i { display: none }
+#review-board + .switches { margin-top: 10px }
+.position-title, .stock-info { font-size: 13px; color: var(--quiet); line-height: 1.5 }
+.position-title { border-top: 1px solid var(--rule); padding-top: 8px }
+.stock-info { margin-bottom: 10px }
+.review-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; font-size: 13px; margin: 6px 0; line-height: 1.45 }
+.review-cards .cards { --w: min(9.6vw,50px); gap: 4px; margin: 6px 0 }
+.chosen { outline: 2px solid var(--brass); outline-offset: 1px; transform: translateY(-3px) }
+#review .projection { text-align: center; font-size: 13px }
+.patterns { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 8px }
+.patterns > span { color: #90eace; font-size: 13px; background: #194e41; padding: 6px 9px; border-radius: 5px }
+.grade { font-size: 14px; line-height: 1.7 }
+.odds { background: #092d25; padding: 12px; margin: 12px auto; border-radius: 6px; font-size: 14px }
+.odds > div { display: flex; justify-content: space-between; gap: 4px }
+.odds .outcomes { height: 8px; margin: 10px 0; background: #ee977b; border-radius: 3px; overflow: hidden; justify-content: start; gap: 0 }
+.outcomes i:first-child { background: #69dfbf }
+.outcomes i:last-child { background: var(--ivory) }
+#review .odds p { margin-bottom: 0; font-size: 14px }
+#review #review-page p:not(.projection,.odds p) { max-width: 58ch; margin-inline: auto; line-height: 1.5; font-size: 16px; color: var(--ivory) }
+#review .link-row[aria-current=true] { border-color: var(--brass); background: #fff1 }
+#review .link-row[data-step] b { float: right; margin-left: 8px }
+.highlights { max-width: 52ch; margin: auto }
+.highlights article { position: relative; border-top: 1px solid var(--rule); text-align: left; padding-bottom: 5px }
+#review .highlights article button { color: var(--brass); font-size: 17px; padding-left: 0 }
+.highlights article button::after { content: ''; position: absolute; inset: 0 }
+.highlights article .glossary-term { position: relative }
+#review .highlights article p { margin-top: 0 }
+#review [data-all] { width: 100%; background: var(--brass); color: var(--ink); margin-block: 8px }
+#review-page details { padding-block: 4px; border-block-start: 1px solid var(--rule) }
+.grade b { font-size: 17px; color: var(--brass); margin-right: 5px }
+#review table { width: 100%; border-collapse: collapse; font-size: clamp(12px, 3.7vw, 15px); font-variant-numeric: tabular-nums }
+#review th, #review td { text-align: right; padding: 7px 2px; border-bottom: 1px solid #fff2 }
+#review th:first-child { text-align: left; font-weight: 450 }
+#review thead { color: var(--brass) }
+#review .link-row { display: block; width: 100%; text-align: left; line-height: 1.35; padding: 9px; margin-bottom: 6px }
+.link-row b { color: var(--brass); margin-right: 5px }
+.probability-legend { display: flex; justify-content: space-evenly; font-size: 14px; margin: 16px 0 20px }
+.probability-legend > span:first-child { color: var(--first) }
+.probability-legend > span:last-child { color: var(--second) }
+.probability-plot { display: flex; gap: 6px; height: clamp(115px,30dvh,268px); margin: 0 4px 28px }
+.probability-bars { flex: 1; display: flex; position: relative; background: #092d25 }
+.probability-bars::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: repeating-linear-gradient(to bottom, transparent 0 calc(25% - 1px), #092d2544 calc(25% - 1px) 25%);
+}
+#review .probability-bars button {
+  display: flex; flex-direction: column-reverse; position: relative; flex: 1;
+  min-width: 0; padding: 0; margin: 0 1px; border: none; border-radius: 0; background: none;
+  color: var(--quiet); font: 11px system-ui;
+}
+.probability-bars i { width: 100%; background: var(--ivory) }
+.probability-bars i:first-child { background: var(--first) }
+.probability-bars i:nth-child(3) { background: var(--second) }
+.probability-bars i.pending { height: 100%; background: repeating-linear-gradient(-45deg,#fff2 0 2px,transparent 2px 6px) }
+.probability-bars button span { position: absolute; top: calc(100% + 5px); inset-inline: 0 }
+#review .probability-bars button[aria-pressed=true] { outline: 2px solid var(--brass); outline-offset: 1px; color: var(--brass); z-index: 1; font-weight: bold }
+#review .inspect-turn { width: 100%; color: var(--brass) }
+@media (max-width:420px) {
+  .probability-bars button:nth-child(even) span { top: calc(100% + 18px) }
+  .probability-plot { margin-bottom: 36px }
+}
+#advantage { cursor: pointer; width: 100%; display: block; background: #062b2270 }
+.legend, .axis { display: flex; justify-content: space-between; font-size: 13px; margin: 5px 0 }
+.legend b { color: var(--brass) }
+@media (max-height:580px) and (orientation:landscape) {
+  #review[open] { display: grid; grid-template-columns: 128px 1fr; grid-template-rows: auto 1fr auto }
+  #review header { padding: 0 5px; gap: 2px }
+  #review h3 { font-size: 13px }
+  #review-tabs { grid-column: 1; flex-direction: column; padding: 0 5px; gap: 1px; border: 0 }
+  #review-tabs button { min-height: 32px; max-height: 52px }
+  #review-page { grid-area: 1/2/4/3; border-left: 1px solid var(--rule) }
+  #review-status { grid-column: 1 }
+  #result { gap: 4px }
+  #result button { font-size: 12px; padding: 2px }
+}

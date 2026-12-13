@@ -1,4 +1,5 @@
 import { moves, placement, play, preview, rankOf, DECK, SIZE } from './game.mjs';
+import { extremeMove } from './evaluate.mjs';
 
 // Suits are interchangeable. Keep one branch per rank, weighted by copies left.
 function unseenCards(view) {
@@ -138,6 +139,7 @@ function deepSearch(state, pool, depth) {
 
 export function chooseMove(view, level, random = Math.random) {
   if (view.turn === null) return null;
+  if (level === 'extreme') return extremeMove(view);
   const options = moves(view);
   if (level === 'easy') return options[Math.floor(random() * options.length)];
   if (level === 'very-hard') {
