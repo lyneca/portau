@@ -42,6 +42,15 @@
       <section id="top"></section>
       <div id="track" aria-label="Playing board"></div>
       <p id="last"></p>
+      <section id="replay" aria-label="Match replay" hidden>
+        <div id="replay-hands"></div>
+        <div class="transport">
+          <span>Move <span id="step"></span></span>
+          <button id="previous" aria-label="Previous move">‹</button>
+          <button id="playback">Pause</button>
+          <button id="next" aria-label="Next move">›</button>
+        </div>
+      </section>
       <section id="reserve">
         <div class="pile"><h2 id="deck-count"></h2><span class="back" aria-hidden="true"></span></div>
         <div class="pile">

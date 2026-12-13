@@ -206,7 +206,18 @@ nav { grid-area: nav; display: flex; align-items: center; justify-content: space
 .tabletop.reversed :is(nav,#reserve,[data-slot]), dialog.inverted { rotate: 180deg }
 
 /* Final tally */
-#game.finished { grid-template-areas: 'nav' 'banner' 'board' 'last' 'result'; gap: clamp(12px,3dvh,28px) }
+#game.finished { grid-template-areas: 'nav' 'banner' 'board' 'last' 'replay' 'result'; gap: clamp(6px,calc(6dvh - 31px),22px) }
+#replay { grid-area: replay; width: min(100%,400px); justify-self: center }
+#replay-hands { display: flex; justify-content: space-around; font-size: 14px; min-height: calc(24px + var(--w) * 1.39); --w: min(7.8vw,5dvh,36px) }
+#replay-hands > div { flex: 1 }
+#replay-hands .cards { margin-top: 4px; gap: 4px }
+#replay-hands .mover { color: var(--brass) }
+.transport { display: flex; align-items: center; justify-content: center; gap: 5px; margin-top: 10px }
+.transport span { font-size: 13px; font-variant-numeric: tabular-nums }
+.transport button:disabled { opacity: .45 }
+#playback { width: 89px; color: var(--brass); padding: 3px }
+#previous, #next { font-size: 23px }
+.played { outline: 2px solid var(--brass); outline-offset: 1px }
 .finished .turn-row { grid-area: banner }
 .finished #turn { font-size: clamp(27px,7vw,46px); color: var(--brass) }
 .finished #turn::before { content: '♠'; display: block; font: 46px/1 Georgia,serif; color: var(--ivory) }
@@ -217,6 +228,7 @@ nav { grid-area: nav; display: flex; align-items: center; justify-content: space
 .winner { color: var(--brass) }
 @media (prefers-reduced-motion:no-preference) {
   .finished #turn, #scores { animation: reveal .55s ease-out }
+  .played { animation: reveal .32s ease-out }
   @keyframes reveal { from { opacity: 0; transform: translateY(10px) } }
 }
 
@@ -249,7 +261,10 @@ dialog::backdrop { background: #031a16cc }
   [data-slot] { height: 34px; font-size: 15px }
   #reserve { --w: 36px }
   .table>section:not(#reserve) { gap: 5px }
-  #game.finished { gap: 8px }
+  #game.finished { gap: 5px }
+  .finished #turn::before { display: none }
+  #scores { padding: 4px 0 }
+  #result { gap: 8px }
   #game.tabletop { grid-template-rows: 44px auto auto auto auto 44px }
   .tabletop #action { margin-top: 0; align-items: center; grid-template-columns: 1fr 1fr }
   .tabletop #confirm { font-size: 14px; padding: 4px }
@@ -290,7 +305,15 @@ dialog::backdrop { background: #031a16cc }
   .tabletop :is(#top,#bottom) h2 { font-size: 11px }
   .tabletop .seat-menu { font-size: 12px; padding: 0 }
   .trades { letter-spacing: 0 }
-  #game.finished { grid-template-areas: 'nav result' 'banner result' 'board board' 'last last' }
+  #game.finished { grid-template-areas: 'nav result' 'banner result' 'board board' 'last replay'; gap: 4px 12px }
+  #scores strong { font-size: clamp(22px,8dvh,34px) }
+  #scores div { font-size: 13px }
+  .finished #turn { font-size: min(4vw,27px) }
+  .finished #turn::before { display: none }
+  #replay-hands { --w: min(4vw,6dvh); font-size: 12px }
+  .transport { margin-top: 4px; gap: 2px }
+  .transport span { font-size: 11px }
+  #playback { width: 64px; font-size: 13px }
   #result { gap: 8px }
   #scores { padding: 4px 0 }
   #confirm, #result button { padding: 5px; font-size: 14px }

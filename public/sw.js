@@ -1,6 +1,6 @@
 const scope = self.registration.scope;
 const prefix = scope + 'span-v';
-const version = prefix + '31';
+const version = prefix + '33';
 const shell = ['./index.html', './styles.css', './game.mjs', './cpu.mjs', './app.mjs', './motion.mjs',
   './feedback.mjs', './fraunces.woff2', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 

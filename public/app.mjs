@@ -7,6 +7,7 @@ const $ = id => document.getElementById(id);
 const key = 'portau.match.v3';
 const modes = ['local', 'tabletop', 'easy', 'normal', 'hard', 'very-hard'];
 let record, state, selected, last, timer;
+let replay, replayTimer;
 
 function save() {
   try {
@@ -39,6 +40,7 @@ function restore() {
 }
 
 function start(mode, starter = Math.floor(Math.random() * 2)) {
+  stopReplay();
   record = { mode, starter, order: shuffled(), plays: [], handoff: false };
   state = deal(record.order, starter);
   last = null;
@@ -46,6 +48,7 @@ function start(mode, starter = Math.floor(Math.random() * 2)) {
 }
 
 function menu() {
+  stopReplay();
   clearTimeout(timer);
   state = record = null;
   save();
@@ -91,7 +94,9 @@ async function update(action, drop, recycled = false) {
   render(visibleState(current));
   if (action) feedback(action, current.turn === null);
   await animateTable(before, action, drop, recycled);
-  if (state === current) schedule();
+  if (state !== current) return;
+  if (current.turn === null) seekReplay(0, true);
+  else schedule();
 }
 
 // A 100 × 140 face keeps the corner indices clear of the pip columns at any size.
@@ -161,15 +166,76 @@ function cards(id, title, hand, legal, fresh) {
   }).join('')}</div>`;
 }
 
-function describeLast(view) {
-  if (!last) return `Opening card: ${label(view.board.findIndex(Boolean) + 1)}`;
-  const { seat, kind, move, points } = last;
+function describeLast(view, entry = last) {
+  if (!entry) return `Opening card: ${label(view.board.findIndex(Boolean) + 1)}`;
+  const { seat, kind, move, points } = entry;
   const who = local() || !seat ? name(seat) : 'CPU';
   if (kind === 'redraw') return `${who} drew four and skipped`;
   if (kind === 'trade') return `${who} traded ${label(rankOf(move.trade))} (−1)`;
   if (kind === 'steal') return `${who} took the Joker with ${label(move.rank)}`;
   return `${who} played ${rankOf(move.card) ? '' : 'Joker as '}${label(move.rank)} (+${points})`;
 }
+
+// Replay the recorded inputs, never a fresh CPU decision or a live commit.
+function stopReplay() {
+  clearTimeout(replayTimer);
+  replay = null;
+}
+
+function scheduleReplay() {
+  clearTimeout(replayTimer);
+  if (!replay?.playing || document.hidden || document.querySelector('dialog[open]')) return;
+  replayTimer = setTimeout(() => seekReplay(replay.position + 1, true), 1500);
+}
+
+function seekReplay(position, playing = false) {
+  if (!replay || position < replay.position) {
+    replay = { position: 0, game: deal(record.order, record.starter), entry: null };
+  }
+  while (replay.position < position) {
+    const move = record.plays[replay.position++];
+    const game = replay.game;
+    replay.entry = { seat: game.turn, move, ...preview(game, move) };
+    replay.game = play(game, move);
+  }
+  replay.playing = playing && position < record.plays.length;
+  showReplay();
+}
+
+function showReplay() {
+  const { game, entry, position, playing } = replay;
+  const end = position === record.plays.length;
+  drawBoard(game);
+  const rank = entry?.move.rank;
+  if (rank) $('track').children[rank - 1].classList.add('played');
+  $('last').textContent = describeLast(game, entry);
+  $('replay-hands').innerHTML = game.hands.map((hand, seat) => {
+    const who = local() || !seat ? name(seat) : 'CPU';
+    const cards = hand.map(card => {
+      const suit = Math.floor((card - 1) / SIZE);
+      return `<span class="card ${suit % 2 ? 'red' : ''}" role="img" aria-label="${label(rankOf(card))}${suits[suit] ?? ''}">${face(card)}</span>`;
+    }).join('');
+    return `<div class="${seat === entry?.seat ? 'mover' : ''}">${who}: ${game.scores[seat]}<div class="cards">${cards}</div></div>`;
+  }).join('');
+  $('step').textContent = `${position} / ${record.plays.length}`;
+  $('previous').disabled = !position;
+  $('next').disabled = end;
+  $('playback').textContent = end ? 'Replay' : playing ? 'Pause' : 'Resume';
+  $('playback').disabled = false;
+  scheduleReplay();
+}
+
+$('previous').onclick = () => seekReplay(replay.position - 1);
+$('next').onclick = () => seekReplay(replay.position + 1);
+$('playback').onclick = () => {
+  if (replay.position === record.plays.length) seekReplay(0, true);
+  else {
+    replay.playing = !replay.playing;
+    $('playback').textContent = replay.playing ? 'Pause' : 'Resume';
+    scheduleReplay();
+  }
+};
+document.addEventListener('visibilitychange', scheduleReplay);
 
 function render(view) {
   $('menu').hidden = true;
@@ -192,6 +258,13 @@ function render(view) {
   $('ready').hidden = !record.handoff;
   $('last').textContent = describeLast(view);
   $('result').hidden = !over;
+  $('replay').hidden = !over;
+  if (over) {
+    $('replay-hands').replaceChildren();
+    $('step').textContent = '';
+    $('playback').textContent = 'Pause';
+    $('previous').disabled = $('playback').disabled = $('next').disabled = true;
+  }
   $('action').hidden = over;
   $('action').style.visibility = record.handoff ? 'hidden' : '';
   for (const id of ['top', 'bottom']) {
@@ -226,11 +299,10 @@ function showSlotValues(board, drop) {
   }
 }
 
-function forecast(view, dragging = false) {
-  const p = preview(view, selected);
-  for (const card of document.querySelectorAll('[data-card]')) card.setAttribute('aria-pressed', Number(card.dataset.card) === selected?.card);
+function drawBoard(view, dragging = false, p = null) {
+  const board = view.board;
   const wild = selected && !rankOf(selected.card);
-  $('track').innerHTML = view.board.map((card, i) => {
+  $('track').innerHTML = board.map((card, i) => {
     const rank = i + 1;
     const mark = dragging ? (preview(view, { card: selected.card, rank }) ? 'droppable' : '')
       : rank === selected?.rank ? 'target' : rank === p?.left || rank === p?.right ? 'bound' : '';
@@ -246,7 +318,14 @@ function forecast(view, dragging = false) {
     const motif = suit === 4 ? '<path d="M-9-5L-4 0 0-8 4 0 9-5 6 6H-6Z"/>' : `<path d="${suitPaths[suit]}"/>`;
     return `<span data-slot="${rank}" data-piece="${card}" class="${style} ${mark}" aria-label="${label(rank)}: ${symbol}">${label(rank)}<svg viewBox="-11 -11 22 22" aria-hidden="true">${motif}</svg></span>`;
   }).join('');
-  showSlotValues(view.board);
+  showSlotValues(board);
+}
+
+function forecast(view, dragging = false) {
+  const p = preview(view, selected);
+  for (const card of document.querySelectorAll('[data-card]')) card.setAttribute('aria-pressed', Number(card.dataset.card) === selected?.card);
+  const wild = selected && !rankOf(selected.card);
+  drawBoard(view, dragging, p);
   const blocked = !locked() && preview(view, { redraw: true }) !== null;
   const trade = selected && preview(view, { trade: selected.card });
   $('trade').disabled = !trade;
@@ -318,6 +397,7 @@ $('home').onclick = menu;
 for (const button of document.querySelectorAll('[data-mode]')) button.onclick = () => start(button.dataset.mode);
 function openDialog(id, inverted = $('game').classList.contains('reversed') && !$('game').hidden) {
   clearTimeout(timer);
+  clearTimeout(replayTimer);
   $(id).classList.toggle('inverted', inverted);
   $(id).showModal();
 }
@@ -336,7 +416,10 @@ $('feedback').onclick = () => {
 showFeedback();
 $('exit').onclick = () => state.turn === null ? menu() : openDialog('leave');
 $('quit').onclick = menu;
-for (const dialog of document.querySelectorAll('dialog')) dialog.onclose = schedule;
+for (const dialog of document.querySelectorAll('dialog')) dialog.onclose = () => {
+  schedule();
+  scheduleReplay();
+};
 if (restore()) update();
 else menu();
 
