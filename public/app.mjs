@@ -1,0 +1,356 @@
+import { deal, play, moves, placement, preview, visibleState, shuffled, winner, SIZE, DECK, rankOf, label } from './game.mjs';
+import { chooseMove } from './cpu.mjs';
+import { animateTable, enableDrag, snapshot } from './motion.mjs';
+
+const $ = id => document.getElementById(id);
+const key = 'portau.match.v3';
+const modes = ['local', 'tabletop', 'easy', 'normal', 'hard', 'very-hard'];
+let record, state, selected, last, timer;
+
+function save() {
+  try {
+    if (state && state.turn !== null) localStorage.setItem(key, JSON.stringify(record));
+    else localStorage.removeItem(key);
+  } catch { $('warning').hidden = false; }
+}
+
+function restore() {
+  let raw;
+  try { raw = localStorage.getItem(key); }
+  catch { $('warning').hidden = false; return false; }
+  if (!raw) return false;
+  let data;
+  try { data = JSON.parse(raw); } catch { return false; }
+  const { mode, starter, order, plays, handoff } = data ?? {};
+  if (!modes.includes(mode) || ![0, 1].includes(starter) || !Array.isArray(order) ||
+      order.length !== DECK || new Set(order).size !== DECK ||
+      !order.every(r => Number.isInteger(r) && r >= 1 && r <= DECK) ||
+      !Array.isArray(plays) || typeof handoff !== 'boolean' ||
+      (handoff && (mode !== 'local' || !plays.length))) return false;
+  state = deal(order, starter);
+  last = null;
+  for (const move of plays) {
+    if (!apply(move) || state.turn === null) return false;
+  }
+  if (handoff && last.kind === 'trade') return false;
+  record = { mode, starter, order, plays, handoff };
+  return true;
+}
+
+function start(mode, starter = Math.floor(Math.random() * 2)) {
+  record = { mode, starter, order: shuffled(), plays: [], handoff: false };
+  state = deal(record.order, starter);
+  last = null;
+  update('deal');
+}
+
+function menu() {
+  clearTimeout(timer);
+  state = record = null;
+  save();
+  $('game').hidden = true;
+  $('menu').hidden = false;
+}
+
+const local = () => record.mode === 'local' || record.mode === 'tabletop';
+const cpu = () => !local() && state.turn === 1;
+const name = seat => local() ? `Player ${seat + 1}` : seat ? `CPU · ${record.mode.replace('-', ' ')}` : 'You';
+const locked = () => state.turn === null || record.handoff || cpu();
+
+function schedule() {
+  clearTimeout(timer);
+  if (!state || !cpu() || document.querySelector('dialog[open]')) return;
+  const current = state;
+  timer = setTimeout(() => {
+    if (current === state) commit(chooseMove(visibleState(current), record.mode));
+  }, 450);
+}
+
+function apply(move) {
+  const action = preview(state, move);
+  if (!action) return false;
+  last = { seat: state.turn, move, ...action };
+  state = play(state, move);
+  return true;
+}
+
+function commit(move, drop) {
+  const remaining = state.reserve.length;
+  if (!apply(move)) return;
+  record.plays.push(move);
+  record.handoff = record.mode === 'local' && state.turn !== null && last.kind !== 'trade';
+  update(last.kind, drop, state.reserve.length > remaining);
+}
+
+async function update(action, drop, recycled = false) {
+  const current = state;
+  const before = action === 'deal' ? new Map() : action && snapshot();
+  selected = null;
+  save();
+  render(visibleState(current));
+  await animateTable(before, action, drop, recycled);
+  if (state === current) schedule();
+}
+
+// A 100 × 140 face keeps the corner indices clear of the pip columns at any size.
+const layouts = [
+  [], [70], [30,110], [30,70,110], [30,110], [30,110],
+  [30,70,110], [30,70,110], [30,70,110], [28,56,84,112], [28,56,84,112]
+];
+const centers = { 5: [70], 7: [50], 8: [50,90], 9: [70], 10: [42,98] };
+const suits = ['♠', '♥', '♣', '♦'];
+const suitPaths = [
+  'M0-10C-3-6-10-2-10 3C-10 9-3 9-1 5L-4 10H4L1 5C3 9 10 9 10 3C10-2 3-6 0-10Z',
+  'M0 10C-2 7-10 1-10-4C-10-10-3-11 0-6C3-11 10-10 10-4C10 1 2 7 0 10Z',
+  'M-3-1A5 5 0 1 1 3-1A5 5 0 1 1 1 5L4 10H-4L-1 5A5 5 0 1 1-3-1Z',
+  'M0-10L8 0 0 10-8 0Z'
+];
+const court = {
+  J: `<path d="M29 91Q29 80 43 73L48 65 32 72 25 65 40 46 40 36 50 43Q75 44 74 91Z"/>
+      <path fill="#daaa53" d="M52 48Q71 56 68 85L62 80Q67 63 52 48Z"/>
+      <circle cx="43" cy="55" r="2.8" fill="#fff6e2"/>`,
+  Q: `<path d="M25 54L41 68 50 44 59 68 75 54 67 86H33Z"/>
+      <circle cx="25" cy="53" r="4"/><circle cx="75" cy="53" r="4"/>
+      <path fill="#daaa53" d="M50 37L56 44 50 51 44 44ZM50 67L55 74 50 81 45 74Z"/>`,
+  K: `<path d="M47 35H53V41H59V47H53V54H47V47H41V41H47Z"/>
+      <path d="M32 86C8 56 34 47 50 56C66 47 92 56 68 86Z"/>
+      <path fill="none" stroke="#daaa53" stroke-width="4" d="M50 57V83M33 61Q26 67 38 81M67 61Q74 67 62 81"/>`
+};
+
+function face(card) {
+  const rank = rankOf(card);
+  if (!rank) return '<span class="wild">JOKER<b>✦</b>WILD</span>';
+  const path = suitPaths[Math.floor((card - 1) / SIZE)];
+  const pip = (x, y, size) => `<path d="${path}" transform="translate(${x} ${y}) scale(${size})"/>`;
+  const value = label(rank);
+  const indexSize = rank === 10 ? 'font-size="21" textLength="19" lengthAdjust="spacingAndGlyphs"' : 'font-size="23"';
+  const corner = `<text x="14" y="23" text-anchor="middle" ${indexSize}>${value}</text>${pip(14, 36, .56)}`;
+  let center = '';
+  if (court[value]) {
+    center = `${court[value]}<path fill="#daaa53" d="M30 88H70V92H30Z"/>${pip(50,104,.7)}`;
+  } else {
+    const size = rank === 1 ? 2.1 : rank >= 9 ? .75 : .82;
+    const spot = (x, y) => pip(x, y, y > 70 ? -size : size);
+    for (const y of layouts[rank]) {
+      center += rank <= 3 ? spot(50, y) : spot(33, y) + spot(67, y);
+    }
+    for (const y of centers[rank] ?? []) center += spot(50, y);
+  }
+  return `<svg class="face" viewBox="0 0 100 140" aria-hidden="true">${corner}<g transform="rotate(180 50 70)">${corner}</g>${center}</svg>`;
+}
+
+function cards(id, title, hand, legal, fresh) {
+  $(id).innerHTML = `<h2>${title}</h2><div class="cards">${hand.map(card => {
+    const suit = Math.floor((card - 1) / SIZE);
+    const text = label(rankOf(card)) + (suits[suit] || '');
+    const enabled = legal.some(m => m.card === card || m.trade === card);
+    const drawn = fresh.includes(card);
+    return `<button class="card ${suit % 2 ? 'red' : ''}" data-card="${card}" aria-label="${text}${drawn ? ', just drawn' : ''}" ${enabled ? '' : 'disabled'}>${face(card)}${drawn ? '<small>New</small>' : ''}</button>`;
+  }).join('')}</div>`;
+}
+
+function describeLast(view) {
+  if (!last) return `Starting card · ${label(view.board.findIndex(Boolean) + 1)}`;
+  const { seat, kind, move, points } = last;
+  const who = name(seat);
+  if (kind === 'redraw') return `${who} · discarded hand and skipped`;
+  if (kind === 'trade') return `${who} · traded ${label(rankOf(move.trade))} · −1`;
+  if (kind === 'steal') return `${who} · stole Joker with ${label(move.rank)} · +0`;
+  return `${who} · ${rankOf(move.card) ? '' : 'Joker as '}${label(move.rank)} → +${points}`;
+}
+
+function render(view) {
+  $('menu').hidden = true;
+  $('game').hidden = false;
+  const over = view.turn === null;
+  const tabletop = record.mode === 'tabletop' && !over;
+  $('game').classList.toggle('tabletop', tabletop);
+  $('game').classList.toggle('reversed', tabletop && view.turn === 1);
+  const bottom = record.mode === 'local' ? (over ? last.seat : record.handoff ? 1 - view.turn : view.turn) : 0;
+  const legal = locked() ? [] : moves(view);
+  $('scores').innerHTML = view.scores.map((points, i) =>
+    `<div class="s${i}"><div><b>${name(i)}</b><small>Trades left: ${view.trades[i]}</small></div><strong>${points}</strong></div>`
+  ).join('');
+  const win = winner(view);
+  $('turn').textContent = over ? win === -1 ? 'Draw' : !local() && win === 0 ? 'You win' : `${name(win)} wins`
+    : record.handoff ? `Pass to ${name(view.turn)}` : cpu() ? 'CPU is thinking…' : local() ? `${name(view.turn)}’s turn` : 'Your turn';
+  $('ready').hidden = !record.handoff;
+  $('last').textContent = describeLast(view);
+  $('result').hidden = !over;
+  $('action').hidden = over;
+  $('action').style.visibility = record.handoff ? 'hidden' : '';
+  for (const id of ['top', 'bottom']) {
+    const seat = id === 'bottom' ? bottom : 1 - bottom;
+    $(id).hidden = over;
+    const active = seat === view.turn;
+    $(id).classList.toggle('active', active);
+    let title = `<span class="s${seat}">${name(seat)}</span>`;
+    if (tabletop) {
+      title = `<button class="seat-menu">Menu</button>${title}<strong aria-live="polite" aria-label="${view.scores[seat]} points">${view.scores[seat]}</strong><span>Trades: ${view.trades[seat]}</span><b>${active ? 'Your turn' : 'Waiting'}</b>`;
+    }
+    cards(id, title, view.hands[seat], legal, view.fresh);
+  }
+  $('reserve').hidden = over;
+  $('deck-count').textContent = view.remaining ? `Deck · ${view.remaining} left` : 'Deck · recycle discards';
+  forecast(view);
+}
+
+function showSlotValues(board, drop) {
+  const projected = drop?.rank ? board.with(drop.rank - 1, drop.card) : board;
+  $('track').classList.toggle('projecting', projected !== board);
+  for (const slot of $('track').querySelectorAll('.empty')) {
+    const rank = Number(slot.dataset.slot);
+    // The drop earns its current value; only the other slots see the new card.
+    const { points } = placement(rank === drop?.rank ? board : projected, rank);
+    if (slot.dataset.points === String(points)) continue;
+    slot.dataset.points = points;
+    slot.setAttribute('aria-label', `${label(rank)}: open, ${points} points`);
+    slot.lastElementChild.textContent = `+${points}`;
+  }
+}
+
+function forecast(view, dragging = false) {
+  const p = preview(view, selected);
+  for (const card of document.querySelectorAll('.card')) card.setAttribute('aria-pressed', Number(card.dataset.card) === selected?.card);
+  const wild = selected && !rankOf(selected.card);
+  $('track').innerHTML = view.board.map((card, i) => {
+    const rank = i + 1;
+    const mark = dragging ? (preview(view, { card: selected.card, rank }) ? 'droppable' : '')
+      : rank === selected?.rank ? 'target' : rank === p?.left || rank === p?.right ? 'bound' : '';
+    if (!card) {
+      const target = wild && !dragging;
+      const tag = target ? 'button' : 'span';
+      const control = target ? `data-rank="${rank}" aria-pressed="${rank === selected.rank}"` : '';
+      return `<${tag} data-slot="${rank}" ${control} class="empty ${mark}">${label(rank)}<i></i></${tag}>`;
+    }
+    const suit = Math.floor((card - 1) / SIZE);
+    const symbol = suits[suit] ?? '★';
+    const style = suit === 4 ? 'joker' : suit % 2 ? 'red' : '';
+    const title = suit === 4 ? 'Joker' : symbol;
+    return `<span data-slot="${rank}" data-piece="${card}" class="${style} ${mark}" aria-label="${label(rank)}: ${title}">${label(rank)}<i>${symbol}</i></span>`;
+  }).join('');
+  showSlotValues(view.board);
+  const blocked = !locked() && preview(view, { redraw: true }) !== null;
+  const trade = selected && preview(view, { trade: selected.card });
+  $('trade').disabled = !trade;
+  $('confirm').disabled = !p && !blocked;
+  let hint = 'Drag to a slot or tap a card';
+  let button = 'Play';
+  if (locked()) hint = '';
+  else if (blocked) {
+    hint = trade ? 'Trade this card or skip to draw four' : 'No playable cards · discard hand and skip';
+    button = 'Skip & draw 4';
+  } else if (wild && !p) hint = 'Tap an open slot for your Joker';
+  else if (p?.kind === 'steal') {
+    hint = 'Take the Joker instead of drawing · 0 points';
+    button = 'Steal Joker';
+  } else if (p) {
+    hint = p.points === 7 ? 'Exact midpoint' : p.points === 4 ? 'Between two cards' : 'Outside the gap';
+    button = `Play ${wild ? 'Joker as ' : ''}${label(selected.rank)} · +${p.points}`;
+  } else if (trade) hint = 'Rank occupied · trade to replace this card';
+  $('forecast').textContent = dragging ? (trade ? 'Drop on a slot or discard for −1' : 'Drop on a highlighted slot') : hint;
+  $('confirm').textContent = button;
+}
+
+enableDrag({
+  begin(card) {
+    selected = { card, rank: rankOf(card) };
+    forecast(visibleState(state), true);
+  },
+  resolve(card, target) {
+    const move = target.id === 'trade' ? { trade: card } : { card, rank: Number(target.dataset.slot) };
+    return preview(state, move) ? move : null;
+  },
+  hover(move) {
+    showSlotValues(state.board, move);
+  },
+  finish(move, drop) {
+    if (move && !locked()) commit(move, drop);
+    else {
+      selected = null;
+      forecast(visibleState(state));
+    }
+  },
+});
+
+$('game').addEventListener('click', event => {
+  if (event.target.closest('.seat-menu')) {
+    openDialog('leave', !!event.target.closest('#top'));
+    return;
+  }
+  const button = event.target.closest('.card, [data-rank]');
+  if (!button || locked() || button.disabled || document.body.classList.contains('dragging')) return;
+  const card = Number(button.dataset.card);
+  selected = card ? { card, rank: rankOf(card) } : { card: selected.card, rank: Number(button.dataset.rank) };
+  forecast(visibleState(state));
+});
+$('confirm').onclick = () => {
+  if (!locked()) commit(preview(state, selected) ? selected : { redraw: true });
+};
+$('trade').onclick = () => { if (!locked() && selected) commit({ trade: selected.card }); };
+$('ready').onclick = () => { record.handoff = false; update('swap'); };
+$('rematch').onclick = () => start(record.mode, 1 - record.starter);
+$('home').onclick = menu;
+for (const button of document.querySelectorAll('[data-mode]')) button.onclick = () => start(button.dataset.mode);
+function openDialog(id, inverted = $('game').classList.contains('reversed') && !$('game').hidden) {
+  clearTimeout(timer);
+  $(id).classList.toggle('inverted', inverted);
+  $(id).showModal();
+}
+for (const button of document.querySelectorAll('.help')) button.onclick = () => openDialog('rules');
+$('exit').onclick = () => state.turn === null ? menu() : openDialog('leave');
+$('quit').onclick = menu;
+for (const dialog of document.querySelectorAll('dialog')) dialog.onclose = schedule;
+if (restore()) update();
+else menu();
+
+let promptEvent;
+const standalone = matchMedia('(display-mode: standalone)').matches;
+$('installation').hidden = standalone;
+if (!window.isSecureContext) $('instructions').textContent = 'Use HTTPS or localhost to install for offline play.';
+window.addEventListener('beforeinstallprompt', event => {
+  event.preventDefault();
+  promptEvent = event;
+  $('install').hidden = false;
+  $('instructions').hidden = true;
+});
+$('install').onclick = async () => {
+  const event = promptEvent;
+  promptEvent = null;
+  $('install').hidden = true;
+  $('instructions').hidden = false;
+  await event.prompt();
+};
+window.addEventListener('appinstalled', () => {
+  promptEvent = null;
+  $('installation').hidden = true;
+});
+
+async function prepareOffline() {
+  const status = $('offline');
+  const unavailable = () => { status.textContent = 'Offline play unavailable'; };
+  if (!('serviceWorker' in navigator)) return unavailable();
+  const workers = navigator.serviceWorker;
+  try {
+    const registration = await workers.register('./sw.js');
+    const installing = registration.installing;
+    if (installing && !registration.active) {
+      const check = () => {
+        if (installing.state === 'redundant' && !registration.active) unavailable();
+      };
+      installing.addEventListener('statechange', check);
+      check();
+    }
+    const ready = await workers.ready;
+    if (ready.scope !== registration.scope) return unavailable();
+    const report = () => {
+      if (workers.controller && workers.controller === registration.active) {
+        status.textContent = 'Ready offline';
+        status.classList.add('ready');
+      }
+    };
+    workers.addEventListener('controllerchange', report);
+    report();
+  } catch { unavailable(); }
+}
+prepareOffline();

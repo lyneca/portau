@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>portau</title>
+<meta name="theme-color" content="#101925">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="./icon-192.png">
+<link rel="stylesheet" href="./styles.css">
+<script type="module" src="./app.mjs"></script>
+</head>
+<body>
+<main>
+<section id="menu">
+  <header>
+    <svg viewBox="0 0 330 110" aria-hidden="true" fill="none" stroke-linecap="round">
+      <defs><linearGradient id="sky"><stop stop-color="#53e1c2"/><stop offset="1" stop-color="#ffbd66"/></linearGradient></defs>
+      <circle cx="165" cy="52" r="42" fill="#ffbd66" opacity=".11"/><circle cx="165" cy="52" r="30" fill="#ffd999"/>
+      <path fill="#1e3746" d="M0 66L44 41 114 72 144 56 206 72 273 34 330 61V82H0"/>
+      <path stroke="url(#sky)" stroke-width="2" d="M10 78H320 M12 78Q56 65 85 26Q165 113 245 26Q274 65 318 78 M105 46V78M125 59V78M145 67V78M165 70V78M185 67V78M205 59V78M225 46V78M53 58V78M277 58V78"/>
+      <path stroke="#53e1c2" stroke-width="5" d="M85 26V88"/><circle fill="#53e1c2" cx="85" cy="21" r="7"/>
+      <path stroke="#ffbd66" stroke-width="5" d="M245 26V88"/><path fill="#ffbd66" d="M245 12l9 9-9 9-9-9z"/>
+      <path stroke="url(#sky)" opacity=".5" d="M35 88h35m27 1h125m40 0h32M118 95h94m-71 6h48"/>
+    </svg>
+    <h1>portau</h1>
+    <div class="fan" aria-hidden="true"><span>3<br>♣</span><span>6<br>♥</span><span>9<br>♠</span></div>
+  </header>
+  <div class="choices">
+    <h2>Play CPU</h2>
+    <button data-mode="easy">Easy</button>
+    <button data-mode="normal">Normal</button>
+    <button data-mode="hard">Hard</button>
+    <button data-mode="very-hard">Very Hard</button>
+    <h2>Two players</h2>
+    <button class="primary" data-mode="local">Pass the phone</button>
+    <button class="primary" data-mode="tabletop">Tabletop</button>
+    <button class="plain help">How to play</button>
+    <div id="installation" hidden>
+      <button id="install" hidden>Install portau</button>
+      <small id="instructions">Android: open the browser menu and choose Install or Add to Home screen.</small>
+    </div>
+  </div>
+</section>
+<section id="game" hidden>
+  <nav><button id="exit" class="plain">‹ Menu</button><strong>portau</strong><button class="plain help">Rules</button></nav>
+  <div id="scores" aria-live="polite"></div>
+  <div class="table">
+    <div>
+      <div class="turn-row">
+        <h3 id="turn" aria-live="polite"></h3>
+        <button id="ready" class="primary">Ready</button>
+      </div>
+      <section id="top"></section>
+      <div id="track" aria-label="Bridge"></div>
+      <p id="last"></p>
+    </div>
+    <div>
+      <section id="reserve">
+        <div class="pile"><h2 id="deck-count"></h2><span class="back" aria-hidden="true"></span></div>
+        <div class="pile">
+          <h2>Discard</h2>
+          <button id="trade" aria-label="Trade selected card for one point" disabled>
+            <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>
+            −1 pt
+          </button>
+        </div>
+      </section>
+      <section id="bottom"></section>
+      <div id="action">
+        <p id="forecast" aria-live="polite"></p>
+        <button class="primary" id="confirm" disabled>Play</button>
+      </div>
+      <div id="result" hidden><button class="primary" id="rematch">Rematch</button><button id="home">Main menu</button></div>
+    </div>
+  </div>
+</section>
+<p id="warning" hidden>Storage unavailable. Closing this page loses progress.</p>
+<small id="offline" role="status">Preparing offline play</small>
+</main>
+<dialog id="rules">
+  <h3>How to play</h3>
+  <p><b>Tabletop:</b> lay the phone flat between you. Player 1 sits at the bottom, Player 2 at the top. Play from your own end without moving the phone.</p>
+  <p>One random card starts the board. Each player has four face-up cards. Play a card on its empty rank, Ace through King. Suits don’t matter. Draw back to four from the face-down deck.</p>
+  <p>Drag a card onto its slot to play immediately, or onto Discard to trade. You can also tap a card, then tap Play or Discard.</p>
+  <p><b>Scoring:</b> look at the nearest occupied ranks on either side. Score <b>2</b> if either side is empty, <b>4</b> between two cards, or <b>7</b> exactly halfway between them.</p>
+  <p><b>Four Jokers</b> can fill any empty rank for the usual points. Play a matching card on a Joker to take it into your hand instead of drawing. That ends your turn for zero points.</p>
+  <p><b>Trade:</b> spend 1 point to replace one card without ending your turn. You need at least 1 point to trade. You can use all four trades in one turn. Play a new card immediately, but don’t trade it again this turn.</p>
+  <p><b>Blocked?</b> If you can’t play or steal, skip your turn to discard your hand and draw four. Old discards return when the deck runs out.</p>
+  <p>When all 13 ranks are filled, highest score wins. Equal scores draw.</p>
+  <form method="dialog"><button class="primary">Got it</button></form>
+</dialog>
+<dialog id="leave"><h3>Leave this match?</h3><p>Your progress will be lost.</p><form method="dialog"><button>Keep playing</button><button id="quit">Leave match</button></form></dialog>
+</body>
+</html>
