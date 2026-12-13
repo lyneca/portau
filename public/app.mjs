@@ -469,6 +469,13 @@ enableDrag({
   },
 });
 
+$('game').addEventListener('contextmenu', event => {
+  const card = event.target.closest('.active button[data-card]');
+  if (!card || event.button !== 2 || event.pointerType === 'touch' || locked()) return;
+  event.preventDefault();
+  if (!document.body.classList.contains('dragging')) commit({ trade: Number(card.dataset.card) });
+});
+
 $('game').addEventListener('click', event => {
   if (event.target.closest('.seat-menu')) {
     openDialog('leave', !!event.target.closest('#top'));

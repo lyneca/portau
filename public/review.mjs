@@ -334,9 +334,22 @@ export function setupReview({ board, face, practice, close }) {
 
   function status() {
     const pending = !historyOnly && match && match.refined !== match.plays.length;
-    $('review-status').innerHTML = failed ? 'Analysis interrupted. <button id="retry-analysis">Retry</button>' :
-      !pending ? '' : match.results.length < match.plays.length ? `First pass ${match.results.length} / ${match.plays.length}` :
-      `Deep review ${match.refined ?? 0} / ${match.plays.length}`;
+    const footer = $('review-status');
+    if (failed) {
+      footer.innerHTML = 'Analysis interrupted. <button id="retry-analysis">Retry</button>';
+    } else if (!pending) {
+      footer.replaceChildren();
+    } else if (match.results.length < match.plays.length) {
+      footer.textContent = `First pass ${match.results.length} / ${match.plays.length}`;
+    } else {
+      if (!footer.querySelector('progress')) {
+        footer.innerHTML = '<span></span><progress aria-label="Deep analysis"></progress>';
+      }
+      const bar = footer.lastElementChild;
+      bar.max = match.plays.length;
+      bar.value = match.refined ?? 0;
+      footer.firstElementChild.textContent = `Deep review ${bar.value} / ${bar.max}`;
+    }
   }
 
   function render(reset = true) {

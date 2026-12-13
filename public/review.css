@@ -31,6 +31,13 @@
 #review-page { min-height: 0; flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 10px clamp(10px,3vw,20px) 20px; scrollbar-width: thin }
 #review-page:focus { outline: none }
 #review-status:not(:empty) { font-size: 13px; padding: 4px; color: var(--brass); border-top: 1px solid var(--rule) }
+#review-status progress {
+  display: block; width: calc(100% - 16px); height: 5px; margin: 4px auto 2px;
+  appearance: none; border: 0; border-radius: 4px; overflow: hidden; background: #062b22;
+}
+#review-status progress::-webkit-progress-bar { background: transparent }
+#review-status progress::-webkit-progress-value { background: var(--brass) }
+#review-status progress::-moz-progress-bar { background: var(--brass) }
 #review h4 { font-size: 19px; color: var(--brass); margin: 14px 0 8px }
 #review h4:first-child { margin-top: 2px }
 #review p { margin: 9px 0; color: var(--quiet); text-align: left; font: 15px/1.38 Georgia,serif }
