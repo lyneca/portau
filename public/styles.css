@@ -82,6 +82,11 @@ h1 { font-size: min(22vw,11dvh,94px) }
 .choices h2 { grid-column: 1/-1; font-size: 16px; margin: 6px 0 2px }
 .choices button[data-mode] { font-size: clamp(14px,4vw,18px); padding: 5px; min-height: clamp(44px,7dvh,56px) }
 .menu-links { grid-column: 1/-1; display: flex; justify-content: space-around }
+.rules-source {
+  grid-column: 1/-1; justify-self: center; color: var(--quiet); font-size: 12px;
+  text-decoration-color: var(--rule); text-underline-offset: 3px; padding: 5px;
+}
+.rules-source:hover, .rules-source:focus-visible { color: var(--brass) }
 .choices .plain { text-decoration: underline; text-decoration-color: var(--rule); text-underline-offset: 5px }
 .choices [data-mode="extreme"] {
   position: relative; color: var(--brass); border-color: currentColor;
