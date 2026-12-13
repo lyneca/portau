@@ -34,6 +34,24 @@ test('opening highlights rank only the selected player’s misses, without paddi
   assert.deepEqual(biggestMisses(match, 0).map(m => m.i), [0]);
 });
 
+test('a displayed 0% win chance keeps the play but omits advice and biggest misses', () => {
+  const view = position([4,5,6,7], [2,3,10,12]);
+  const actual = move(4);
+  for (const win of [0, .0049, .005]) {
+    const grade = { ...missed(move(5)), win, draw: .2, alternatives: [{win: .6, draw: .1}] };
+    const result = explain(view, actual, grade);
+    const match = { names: ['CPU','You'], results: [{ ...grade, ...result }], states: [view], plays: [actual] };
+    if (win < .005) {
+      assert.equal(result.outcomeOnly, true);
+      assert.match(result.reason, /4♠.*4 points/);
+      assert.doesNotMatch(result.reason, /5♠/);
+      assert.deepEqual(biggestMisses(match, 1), []);
+    } else {
+      assert.match(biggestMisses(match, 1)[0].text, /5♠/);
+    }
+  }
+});
+
 test('short move names distinguish suits, wild choices, trades and the blocked redraw', () => {
   assert.equal(describeMove(move(13)), 'K♠');
   assert.equal(describeMove(move(14)), 'A♥');

@@ -260,13 +260,16 @@ export function setupReview({ board, face, practice, close }) {
     const before = states[index];
     const actual = plays[index];
     const grade = results[index];
+    const outcomeOnly = grade?.outcomeOnly;
+    if (outcomeOnly && comparison === 2) comparison = 1;
     const move = comparison === 2 ? grade.best : actual;
     const view = visibleState(before);
     if (line) return linePage(view, names);
     const projected = comparison ? play(view, move) : view;
     const actor = before.turn;
     const action = preview(view, move);
-    const plan = strategy(view, actual, grade ?? null, names);
+    const advice = outcomeOnly ? `<p>${grade.reason}</p>${forecast(grade, names[actor])}`
+      : assessment(grade, strategy(view, actual, grade ?? null, names), names, view);
     page.innerHTML = `<div class="strength-key">Move quality${names.map((name, seat) => `<b data-seat="${seat}">${name}</b>`).join('')}</div>
       <div class="strength-chart">
         <div class="strength-scale" aria-hidden="true"><span>100%</span><span>50%</span><span>0%</span></div>
@@ -274,16 +277,16 @@ export function setupReview({ board, face, practice, close }) {
           `<button data-index="${i}" data-seat="${states[i].turn}" aria-current="${i === index}"></button>`).join('')}</div>
       </div>
       <div class="move-picker"><button data-index="${index-1}" aria-label="Previous decision" ${index ? '' : 'disabled'}>‹</button>
-      <span>Move ${index+1} / ${plays.length} · ${names[actor]}${grade ? ` — ${grade.rating}` : ''}</span>
+      <span>Move ${index+1} / ${plays.length} · ${names[actor]}${grade && !outcomeOnly ? ` — ${grade.rating}` : ''}</span>
       <button data-index="${index+1}" aria-label="Next decision" ${index === plays.length-1 ? 'disabled' : ''}>›</button></div>
       <div id="review-board"></div>
-      <div class="switches">${options.map((text,i) => `<button data-compare="${i}" aria-pressed="${comparison===i}" ${!grade && i===2 ? 'disabled' : ''}>${i === 2 && grade?.confidence === 'Uncertain' ? 'Top estimate' : text}</button>`).join('')}</div>
+      <div class="switches">${options.map((text,i) => i === 2 && outcomeOnly ? '' : `<button data-compare="${i}" aria-pressed="${comparison===i}" ${!grade && i===2 ? 'disabled' : ''}>${i === 2 && grade?.confidence === 'Uncertain' ? 'Top estimate' : text}</button>`).join('')}</div>
       <p class="projection">${comparison ? `${describeMove(move)} · ${action.points > 0 ? '+' : ''}${action.points} ${Math.abs(action.points) === 1 ? 'point' : 'points'} → ${projected.scores[actor]} total` : 'Before the move'}</p>
       <div class="position-title">Hands before the move</div>${positionSummary(view, names, face, comparison && move)}
       <h4>${names[actor] === 'CPU' ? 'The CPU' : names[actor]} ${actual.trade ? `traded ${cardText(actual.trade)}` : actual.redraw ? 'drew a new hand' : `played ${describeMove(actual)}`}</h4>
-      ${assessment(grade, plan, names, view)}
+      ${advice}
       <div class="switches"><button data-line="open">Explore continuation · ${describeMove(move)}</button></div>
-      ${grade && grade.cost > 0 ? `<button class="link-row" data-line="best">Explore alternative · ${describeMove(grade.best)}</button>` : ''}
+      ${!outcomeOnly && grade?.cost > 0 ? `<button class="link-row" data-line="best">Explore alternative · ${describeMove(grade.best)}</button>` : ''}
       <button data-highlights>Biggest misses</button>
       <h4>Play from here</h4><p>Try this turn against Very Hard. Practice won’t change your results or history.</p>
       <div class="switches"><button data-practice="same">Original deck</button><button data-practice="new">Reshuffled deck</button></div>`;

@@ -175,6 +175,11 @@ export function explain(view, actual, evaluation) {
   const { best, cost, rating } = evaluation;
   const a = outcome(view, actual);
   const hand = options(view, view.turn);
+  // Match the whole-percent forecast for the mover, not the opponent or
+  // the final result. A displayed zero can still be a rounded estimate.
+  if (Math.round(evaluation.win * 100) === 0) {
+    return { outcomeOnly: true, reason: `${summary(view, actual, a, hand)}.`, notes: [], mistake: null };
+  }
   const rival = actual.card ? options(view, 1 - view.turn) : null;
   const [issue, reason] = cost > 0
     ? compare(view, actual, best, a, outcome(view, best), hand, rival)

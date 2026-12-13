@@ -3,6 +3,9 @@ import { chooseMove } from './cpu.mjs';
 import { animateTable, enableDrag, snapshot } from './motion.mjs';
 import { enableFeedback, feedback, feedbackEnabled, setFeedback } from './feedback.mjs';
 import { setupReview } from './review.mjs';
+import { describeMove, explain } from './insights.mjs';
+import { strategy } from './strategy.mjs';
+import { tradePlan } from './continuation.mjs';
 
 const $ = id => document.getElementById(id);
 const key = 'portau.match.v3';
@@ -10,6 +13,10 @@ const modes = ['local', 'tabletop', 'easy', 'normal', 'hard', 'very-hard', 'extr
 let record, state, selected, last, timer, cpuWorker;
 let replay, replayTimer;
 let original;
+let suggestion;
+$('tutor').onclick = () => {
+  $('tutor').setAttribute('aria-checked', $('tutor').getAttribute('aria-checked') !== 'true');
+};
 
 function save() {
   if (original) return;
@@ -38,13 +45,15 @@ function restore() {
     if (!apply(move) || state.turn === null) return false;
   }
   if (handoff && last.kind === 'trade') return false;
-  record = { mode, starter, order, plays, handoff };
+  record = { mode, starter, order, plays, handoff, tutor: data.tutor === true };
+  $('tutor').setAttribute('aria-checked', record.tutor);
   return true;
 }
 
 function start(mode, starter = Math.floor(Math.random() * 2)) {
   stopReplay();
-  record = { mode, starter, order: shuffled(), plays: [], handoff: false };
+  record = { mode, starter, order: shuffled(), plays: [], handoff: false,
+    tutor: mode !== 'local' && mode !== 'tabletop' && $('tutor').getAttribute('aria-checked') === 'true' };
   state = deal(record.order, starter);
   last = null;
   update('deal');
@@ -54,7 +63,7 @@ function menu() {
   stopReplay();
   original = null;
   cancelCpu();
-  state = record = null;
+  state = record = suggestion = null;
   save();
   $('game').hidden = true;
   $('menu').hidden = false;
@@ -73,28 +82,85 @@ function cancelCpu() {
   cpuWorker = null;
 }
 
+$('suggestion').onclick = () => {
+  const view = visibleState(state);
+  const move = suggestion;
+  const card = move.card ?? move.trade;
+  $('hint-card').hidden = !card;
+  if (card) {
+    $('hint-card').classList.toggle('red', Math.floor((card - 1) / SIZE) % 2 === 1);
+    $('hint-card').innerHTML = face(card);
+  }
+  $('lesson-title').textContent = $('suggestion').firstElementChild.textContent;
+  const notes = [explain(view, move, { best: move, cost: 0 }).reason];
+  if (move.trade) {
+    const { targets, hits, size, fallback } = tradePlan(view, move);
+    if (hits) {
+      const draws = new Intl.ListFormat('en', { type: 'disjunction' }).format(targets.map(t => label(t.rank)));
+      notes.push(`Look for ${draws}. That’s ${hits} of ${size} possible draws. You can use the new card immediately.`);
+    }
+    if (fallback) notes.push(`If the new card is blocked, consider this next: ${describeMove(fallback)}.`);
+  } else if (!move.redraw) {
+    const plan = strategy(view, move, null, [shortName(0), shortName(1)]);
+    if (plan.patterns.some(tag => tag !== 'Counterplay' && tag !== 'Equal exchange') ||
+        (!rankOf(move.card) && !view.board[move.rank - 1] && view.board.filter(c => !c).length > 1)) {
+      notes.push(...plan.reasons);
+    }
+    if (plan.exchange) {
+      const { move: reply, points, gap } = plan.exchange;
+      notes.push(`The CPU can answer with ${describeMove(reply)} for ${points} points. That would ${gap ? `leave you ${Math.abs(gap)} ${Math.abs(gap) === 1 ? 'point' : 'points'} ${gap > 0 ? 'ahead' : 'behind'}` : 'tie the game'}.`);
+    } else if (plan.threats.length) notes.push(plan.threats[0]);
+  }
+  $('lesson-body').replaceChildren(...notes.map(text => {
+    const p = document.createElement('p');
+    p.textContent = text;
+    return p;
+  }));
+  openDialog('lesson');
+};
+
+function tutorTurn() {
+  if (!record.tutor || local() || locked() || suggestion) return;
+  const view = visibleState(state);
+  decide(view, 'extreme', move => {
+    suggestion = move;
+    const button = $('suggestion');
+    button.firstElementChild.textContent = move.redraw ? 'Draw four' : move.trade ? describeMove(move)
+      : `${preview(view, move).kind === 'steal' ? 'Steal with' : 'Play'} ${describeMove(move)}`;
+    $('turn').hidden = true;
+    button.hidden = false;
+    const card = move.card ?? move.trade;
+    if (card) $('bottom').querySelector(`[data-card="${card}"]`).classList.add('suggested');
+  });
+}
+
+// CPU decisions and tutor suggestions run on opposite turns.
+function decide(view, level, receive) {
+  const fallback = () => receive(chooseMove(view, level));
+  if (level !== 'extreme' || !window.Worker) return fallback();
+  try {
+    cpuWorker = new Worker(new URL('./extreme-worker.mjs', import.meta.url), { type: 'module' });
+  } catch {
+    return fallback();
+  }
+  const worker = cpuWorker;
+  const current = state;
+  worker.onmessage = worker.onerror = event => {
+    if (worker !== cpuWorker || current !== state) return;
+    cancelCpu();
+    if (event.type === 'error') fallback();
+    else receive(event.data);
+  };
+  worker.postMessage(view);
+}
+
 function schedule() {
   cancelCpu();
-  if (!state || !cpu() || document.querySelector('dialog[open]')) return;
+  if (!state || document.querySelector('dialog[open]')) return;
+  if (!cpu()) return tutorTurn();
   const current = state;
   timer = setTimeout(() => {
-    if (current !== state) return;
-    const view = visibleState(current);
-    const fallback = () => commit(chooseMove(view, record.mode));
-    if (record.mode !== 'extreme' || !window.Worker) return fallback();
-    try {
-      cpuWorker = new Worker(new URL('./extreme-worker.mjs', import.meta.url), { type: 'module' });
-    } catch {
-      return fallback();
-    }
-    const worker = cpuWorker;
-    worker.onmessage = worker.onerror = event => {
-      if (worker !== cpuWorker || current !== state) return;
-      cancelCpu();
-      if (event.type === 'error') fallback();
-      else commit(event.data);
-    };
-    worker.postMessage(view);
+    if (current === state) decide(visibleState(current), record.mode, commit);
   }, 450);
 }
 
@@ -267,6 +333,9 @@ $('playback').onclick = () => {
 document.addEventListener('visibilitychange', scheduleReplay);
 
 function render(view) {
+  suggestion = null;
+  $('suggestion').hidden = true;
+  $('turn').hidden = false;
   $('menu').hidden = true;
   $('game').hidden = false;
   const over = view.turn === null;

@@ -83,12 +83,20 @@ h1 { font-size: min(22vw,11dvh,94px) }
 .choices button[data-mode] { font-size: clamp(14px,4vw,18px); padding: 5px; min-height: clamp(44px,7dvh,56px) }
 .choices .plain { text-decoration: underline; text-decoration-color: var(--rule); text-underline-offset: 5px }
 .choices [data-mode="extreme"] {
-  grid-column: 1/-1; position: relative; color: var(--brass); border-color: currentColor;
+  position: relative; color: var(--brass); border-color: currentColor;
   display: flex; align-items: center; justify-content: center; gap: 10px;
 }
+#tutor { display: flex; align-items: center; justify-content: center; gap: 10px; background: transparent; border: none }
+#tutor::after {
+  content: ''; width: 38px; height: 22px; border-radius: 12px;
+  background: radial-gradient(circle at 11px center, var(--ivory) 7px, transparent 8px), #537568;
+}
+#tutor[aria-checked=true]::after {
+  background: radial-gradient(circle at 27px center, var(--ink) 7px, transparent 8px), #82efd0;
+}
 #extreme-tip {
-  display: none; position: absolute; bottom: calc(100% + 5px); left: 50%; transform: translateX(-50%);
-  width: max-content; max-width: 100%; padding: 9px 12px; border-radius: 6px;
+  display: none; position: absolute; bottom: calc(100% + 5px); left: 0;
+  width: max-content; max-width: 200%; padding: 9px 12px; border-radius: 6px;
   background: #fff4dc; color: var(--ink); font: 500 14px/1.35 system-ui; pointer-events: none;
 }
 [data-mode="extreme"]:focus-visible #extreme-tip { display: block }
@@ -135,6 +143,11 @@ h1 { font-size: min(22vw,11dvh,94px) }
 #reserve { grid-area: stock; display: flex; justify-self: center; gap: 24px; --w: clamp(44px,7dvh,62px); margin-block: 8px }
 .pile { display: flex; gap: 9px; align-items: center }
 .pile h2 { font-size: 14px; color: var(--quiet) }
+#hint-card { --w: min(78px, 14dvh); margin: 14px auto; box-shadow: 0 2px 5px #422e1644 }
+#lesson-body { text-align: left }
+#suggestion { padding: 3px 6px; color: #82efd0; border: none; background: none; font-size: clamp(13px, 3.8vw, 17px) }
+#suggestion u { text-underline-offset: 3px }
+#bottom .suggested[aria-pressed=false] { outline: 2px dashed #82efd0; outline-offset: 2px }
 #trade { order: -1; width: var(--w); height: calc(var(--w) * 1.39); padding: 0; border: 1px dashed var(--brass); color: var(--brass); font-size: 18px }
 #trade:enabled { background: #573924; outline: 2px solid var(--brass); outline-offset: 2px }
 #trade:disabled { color: var(--quiet); border-color: #ccddc688 }

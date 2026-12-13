@@ -35,6 +35,7 @@
       <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24"><use href="#skull"/></svg>
       <span id="extreme-tip" role="tooltip">The house plays fair, but it won’t hold back.</span>
     </button>
+    <button id="tutor" role="switch" aria-checked="false">Tutor</button>
     <h2>Two players</h2>
     <button data-mode="local">Pass the phone</button>
     <button data-mode="tabletop">Tabletop</button>
@@ -47,6 +48,7 @@
   <div class="table">
       <div class="turn-row">
         <h3 id="turn" aria-live="polite"></h3>
+        <button id="suggestion" aria-haspopup="dialog" aria-live="polite" hidden><span></span> · <u>Why?</u></button>
         <button id="ready">Ready</button>
       </div>
       <section id="top"></section>
@@ -114,11 +116,18 @@
   <p id="offline" role="status">Preparing offline play</p>
   <form method="dialog"><button class="primary">Done</button></form>
 </dialog>
+<dialog id="lesson" aria-labelledby="lesson-title">
+  <h3 id="lesson-title" aria-live="polite"></h3>
+  <div id="hint-card" class="card" aria-hidden="true" hidden></div>
+  <div id="lesson-body"></div>
+  <form method="dialog"><button class="primary">Back to game</button></form>
+</dialog>
 <dialog id="rules">
   <h3>How to play</h3>
   <p><b>Tabletop:</b> lay the phone flat between you. Player 1 sits at the bottom, Player 2 at the top. Play from your own end without moving the phone.</p>
   <p>One random card starts the board. Each player has four face-up cards. Play a card on its empty rank, Ace through King. Suits don’t matter. Draw back to four from the face-down deck.</p>
   <p>Drag a card onto its slot to play immediately, or onto Trade to replace it. You can also tap a card, then tap Play or Trade.</p>
+  <p><b>Tutor:</b> Turn it on in the main menu before choosing a CPU difficulty. Each turn, look above the board for a suggestion. Tap Why? for an explanation. You choose what to play.</p>
   <p><b>Scoring:</b> look at the nearest occupied ranks on either side. Score <b>2</b> if either side is empty, <b>4</b> between two cards, or <b>7</b> exactly halfway between them.</p>
   <p><b>Four Jokers</b> can fill any empty rank for the usual points. Play a matching card on a Joker to take it into your hand instead of drawing. That ends your turn for zero points.</p>
   <p><b>Trade:</b> each filled diamond beside your score is a trade. Spend 1 point to replace a card without ending your turn. You can use all four trades in one turn. Play a new card immediately, but don’t trade it again this turn.</p>
