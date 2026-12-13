@@ -352,6 +352,9 @@ dialog::backdrop { background: #031a16cc }
     grid-template-columns: repeat(2,minmax(0,1fr)); gap: 6px 14px;
     grid-template-areas: 'nav top' 'stock top' 'board board' 'bottom last' 'bottom action';
   }
+  #game:not(.tabletop, .finished) #track {
+    margin-block: clamp(4px, 15dvh - 42px, 24px);
+  }
   #top { --w: var(--hand) }
   #reserve { margin: 0; --w: 36px }
   #game.tabletop {
