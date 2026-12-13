@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { rankOf, SIZE } from '../public/game.mjs';
-import { biggestMisses, describeMove, explain, tactics } from '../public/insights.mjs';
+import { play, rankOf, SIZE } from '../public/game.mjs';
+import { biggestMisses, describeMove, explain, swingBreakdown, tactics } from '../public/insights.mjs';
 
 const move = (card, rank = rankOf(card)) => ({ card, rank });
 function position(hand, rival, occupied = [1, 9]) {
@@ -50,6 +50,35 @@ test('a displayed 0% win chance keeps the play but omits advice and biggest miss
       assert.match(biggestMisses(match, 1)[0].text, /5♠/);
     }
   }
+});
+
+test('swing separates a newly drawn 2 from the CPU opening a winning reply with an Ace', () => {
+  const start = position([1,15,16,17], [13,18,19,20], [3,4,5,6,7,8,9,10,11,12]);
+  start.turn = 0;
+  start.scores = [9,13];
+  start.reserve = [2, 22];
+  const plays = [move(13), move(1)];
+  const states = [start, play(start, plays[0])];
+  const results = [null, {win:0, draw:0, alternatives:[{win:.5, draw:.1}]}];
+  const steps = swingBreakdown({states, plays, results, names:['You','CPU']}, {i:0, shares:[.2]}, {i:1});
+  assert.equal(steps.length, 2);
+  assert.match(steps[0].text, /You drew 2♠/);
+  assert.ok(Math.abs(steps[0].delta - .2) < 1e-9);
+  assert.equal(steps[1].delta, .6);
+  assert.equal(steps[1].proven, true);
+  assert.match(steps[1].text, /CPU played A♠.*from 2 to 7 points.*18–15.*wins the game/);
+});
+
+test('trade fee and resulting draw are distinct changes within one chart column', () => {
+  const start = position([14,18,20,22], [10,11,12,13]);
+  start.reserve = [5, 16];
+  const plays = [{trade:14}, move(5)];
+  const states = [start, play(start, plays[0])];
+  const results = [.4,.7].map((win,i) => ({win, draw:0, alternatives:[{win:i ? .7 : .6, draw:0}]}));
+  const steps = swingBreakdown({states, plays, results, names:['Player 1','Player 2']}, null, {i:1});
+  assert.deepEqual(steps.map(s => Math.round(100*s.delta)), [20,-30,0]);
+  assert.match(steps[0].text, /cost 1 point/);
+  assert.match(steps[1].text, /Player 2 drew 5♠ in the trade.*7 points/);
 });
 
 test('short move names distinguish suits, wild choices, trades and the blocked redraw', () => {

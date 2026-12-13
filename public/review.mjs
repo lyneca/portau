@@ -5,7 +5,7 @@ import { annotate } from './glossary.mjs';
 import { completed, updates, failed, run } from './history.mjs';
 import { historyReport, local, matchReport, signed, turnOdds } from './report.mjs';
 import { summarize } from './stats.mjs';
-import { biggestMisses, describeMove } from './insights.mjs';
+import { biggestMisses, describeMove, swingBreakdown } from './insights.mjs';
 
 const $ = id => document.getElementById(id);
 const options = ['Before', 'Played', 'Best'];
@@ -36,9 +36,44 @@ function advantage(match) {
     <details><summary>Margins by move</summary>${actual.map((n,i) => `<button class="link-row" data-index="${Math.max(0,i-1)}">${i || 'Deal'}: ${signed(n)} actual, ${expected[i] === undefined ? '…' : signed(expected[i])} expected</button>`).join('')}</details>`;
 }
 
+function swingReport(match, turns, selected) {
+  const turn = turns[selected];
+  if (!turn.shares) return '<p>Analysing this turn…</p>';
+  const previous = turns[selected-1];
+  const steps = swingBreakdown(match, previous, turn);
+  const delta = previous ? turn.labels[0] - previous.labels[0] : 0;
+  const owner = match.names[0] === 'You' ? 'Your' : 'Player 1’s';
+  const title = previous ? `${owner} win chance: ${previous.labels[0]}% → ${turn.labels[0]}%` : 'Opening turn';
+  const grade = match.results[turn.i];
+  const estimated = !grade.exact && !grade.forced && !steps.at(-1).proven;
+  const main = steps.reduce((a,b) => b.delta * delta > a.delta * delta ? b : a, steps.at(-1));
+  const last = steps.at(-1);
+  const change = n => `${n > 0 ? '+' : '−'}${Math.abs(n * 100).toFixed(1)} percentage points`;
+  const rest = previous ? turn.shares[0] - previous.shares[0] - main.delta : 0;
+  const breakdown = steps.filter(step => Math.abs(step.delta) >= .005);
+  const source = main.reveal ? 'After new information and re-evaluation' :
+    match.plays[main.i].trade ? 'Trade decision' : 'Move decision';
+  return `<section class="advice" data-seat="${delta < 0 ? 1 : 0}">
+    <h5>${title}</h5>
+    ${Math.abs(delta) >= 5 ? `<p>${source}: ${change(main.delta)}.${Math.abs(rest) >= .005 ? ` Other changes: ${change(rest)}.` : ''}</p>` : ''}
+    <p>${main.text}</p>
+    ${main !== last ? `<p>${last.text}</p>` : ''}
+    ${estimated && turn.labels.includes(100) ? '<p>The chart rounds to 100%. The analysis has not proved that outcome.</p>' : ''}
+    ${breakdown.length ? `<details><summary>Where the odds changed</summary>
+      ${breakdown.map(step => `<p><b>${step.reveal ? `Before move ${step.i+1}` : `Move ${step.i+1}`} · ${change(step.delta)}</b><br>${step.text}</p>`).join('')}
+      <p>Move changes compare the play with the strongest line found for that hand. A new estimate includes revealed cards and any change in the simulation. It isn’t a precise measure of luck.</p>
+    </details>` : ''}
+  </section>`;
+}
+
 function winChart(match, index) {
   const turns = turnOdds(match);
   const selected = turns.findIndex(t => t.i >= index);
+  let biggest = 0, magnitude = 0;
+  for (let k = 1; k < turns.length && turns[k].labels; k++) {
+    const change = turns[k].labels[0] - turns[k-1].labels[0];
+    if (Math.abs(change) > Math.abs(magnitude)) { biggest = k; magnitude = change; }
+  }
   const turn = turns[selected];
   const labels = [match.names[0], 'Draw', match.names[1]];
   const description = t => t.labels ? labels.map((name,j) => `${name} ${t.labels[j]}%`).join(', ') : 'Analysing';
@@ -57,8 +92,9 @@ function winChart(match, index) {
       <span>Turn ${selected+1} · ${match.names[turn.seat]} · ${describeMove(match.plays[turn.i])}</span>
       <button data-turn="${turns[selected+1]?.i}" aria-label="Next turn" ${selected === turns.length-1 ? 'disabled' : ''}>›</button>
     </div>
+    ${swingReport(match, turns, selected)}
     <button class="inspect-turn" data-index="${turn.i}">Review move ${turn.i+1}</button>
-    <p>Choose a column to see the odds after that turn’s play. Trades count toward the same turn.</p>
+    ${biggest && biggest !== selected ? `<button class="link-row" data-turn="${turns[biggest].i}">Biggest swing · Turn ${biggest+1} · ${magnitude > 0 ? '+' : ''}${magnitude} percentage points ›</button>` : ''}
     <details><summary>How to read the chart</summary>
       <p>Each column adds up to 100%. ${match.names[0] === 'You' ? 'Your chance of winning is' : 'Player 1’s chance of winning is'} at the bottom. A draw is in the middle. ${match.names[1] === 'CPU' ? 'The CPU’s' : 'Player 2’s'} chance is at the top.</p>
       <p>The review estimates the outcome before seeing the next draw. Striped columns are still being analysed. Rounded percentages can hide small chances.</p></details>`;

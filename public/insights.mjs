@@ -1,4 +1,4 @@
-import { label, moves, play, preview, rankOf, SIZE } from './game.mjs';
+import { label, moves, play, preview, rankOf, SIZE, visibleState } from './game.mjs';
 
 const suits = ['♠', '♥', '♣', '♦'];
 function cardName(card) {
@@ -10,6 +10,81 @@ export function describeMove(move) {
   if (move.redraw) return 'Redraw four';
   if (move.trade) return `Trade ${cardName(move.trade)}`;
   return rankOf(move.card) ? cardName(move.card) : `Joker as ${label(move.rank)}`;
+}
+
+// A chart column ends before the replacement is revealed. Compare each
+// intervening decision with the best evaluated line on that same hand.
+const firstWin = (result, seat) => seat === 0 ? result.win : 1 - result.win - result.draw;
+const subject = name => name === 'CPU' ? 'The CPU' : name;
+
+function revealText(before, after, move, names) {
+  const seat = before.turn;
+  const drawn = after.hands[seat].filter(c => !before.hands[seat].includes(c) && !before.board.includes(c));
+  if (!drawn.length) return 'The estimate changed on re-evaluation without a new card.';
+  const hand = options(after, seat);
+  const playable = drawn.filter(c => !rankOf(c) || hand.has(rankOf(c)));
+  const cards = drawn.map(cardName).join(', ');
+  const source = move.trade ? 'in the trade' : move.redraw ? 'in the redraw' : 'after the previous play';
+  const start = `${subject(names[seat])} drew ${cards} ${source}.`;
+  if (!playable.length) return `${start} ${drawn.length === 1 ? 'That card is blocked.' : 'All four cards are blocked.'}`;
+  const points = card => rankOf(card) ? hand.get(rankOf(card)) : Math.max(...hand.values());
+  const best = playable.reduce((a,b) => points(b) > points(a) ? b : a);
+  return `${start} ${cardName(best)} can ${points(best) ? `score ${points(best)} points` : 'steal a Joker'} on this board.`;
+}
+
+function decisionImpact(state, move, names) {
+  const seat = state.turn;
+  const start = `${subject(names[seat])} ${actionText(state, move, true)}.`;
+  if (move.trade) return { text: `${start} The trade cost 1 point and kept the turn.` };
+  const next = play(visibleState(state), move);
+  if (next.turn === null) return { text: `${start} That filled the last slot. Final score: ${next.scores.join('–')}.`, proven: true };
+  const replies = moves(next);
+  const rival = subject(names[next.turn]);
+  if (replies[0].redraw) {
+    const need = rival === 'You' ? 'need' : 'needs';
+    return { text: `${start} ${rival} ${replies.length === 1 ? 'must skip and redraw' : `${need} a trade to avoid skipping`}.` };
+  }
+  let reply, score = -1;
+  for (const m of replies) {
+    if (!m.card) continue;
+    const points = preview(next, m).points;
+    if (points > score) { reply = m; score = points; }
+  }
+  if (!score) return { text: `${start} ${rival} can steal a Joker with ${describeMove(reply)} but can’t score immediately.` };
+  const answer = play(next, reply);
+  const lead = answer.scores[next.turn] - answer.scores[seat];
+  const ceiling = answer.board.reduce((sum,c,i) => sum + (c ? 0 : i === 0 || i === SIZE-1 ? 2 : 7), 0);
+  let proof = '';
+  if (lead > ceiling) proof = ceiling ? ` That gives a lead of ${lead} with at most ${ceiling} points left to score. The win is guaranteed.` : ' That wins the game.';
+  else if (!ceiling && !lead) proof = ' That ends the game in a draw.';
+  else if (lead < -ceiling) proof = ' Even that reply leaves the score out of reach.';
+  const was = preview({ ...state, turn: next.turn }, reply).points;
+  const opened = was < score ? ` That raised the value of the ${label(reply.rank)} from ${was} to ${score} points.` : '';
+  return {
+    text: `${start}${opened} ${rival} can answer with ${describeMove(reply)} for ${score} points (${answer.scores.join('–')}).${proof}`,
+    proven: lead > ceiling
+  };
+}
+
+export function swingBreakdown(match, previous, turn) {
+  const { results, states, plays, names } = match;
+  const steps = [];
+  let value = previous?.shares[0];
+  for (let i = previous ? previous.i + 1 : 0; i <= turn.i; i++) {
+    const grade = results[i];
+    const seat = states[i].turn;
+    const before = firstWin(grade.alternatives[0], seat);
+    const after = firstWin(grade, seat);
+    if (value !== undefined && Math.abs(before - value) >= .005) {
+      steps.push({ i, delta: before - value, reveal: true,
+        text: revealText(states[i-1], states[i], plays[i-1], names) });
+    }
+    if (Math.abs(after - before) >= .005 || i === turn.i) {
+      steps.push({ i, delta: after - before, ...decisionImpact(states[i], plays[i], names) });
+    }
+    value = after;
+  }
+  return steps;
 }
 
 function actionText(view, move, past) {
