@@ -303,6 +303,7 @@ dialog { width: min(92vw,410px); max-height: 90dvh; padding: 20px; color: var(--
 dialog h3 { font-size: 26px }
 dialog p { margin: 14px auto; font: 16px/1.4 Georgia,serif }
 #rules p { text-align: left }
+#rules section + section { margin-top: 22px; padding-top: 18px; border-top: 3px double #96723c }
 dialog button { color: var(--ink); border-color: #987944; background: transparent; margin: 4px }
 dialog::backdrop { background: #031a16cc }
 #warning { color: var(--brass); font-size: 12px }

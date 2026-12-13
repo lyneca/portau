@@ -613,7 +613,10 @@ function openDialog(id, inverted = $('game').classList.contains('reversed') && !
   $(id).classList.toggle('inverted', inverted);
   $(id).showModal();
 }
-for (const button of document.querySelectorAll('.help')) button.onclick = () => openDialog('rules');
+for (const button of document.querySelectorAll('.help')) button.onclick = () => {
+  openDialog('rules');
+  $('rules').scrollTop = 0;
+};
 document.querySelector('.settings').onclick = () => openDialog('settings');
 for (const event of ['pointerdown', 'keydown']) document.addEventListener(event, enableFeedback, { passive: true });
 function showFeedback() {

@@ -131,17 +131,24 @@
   <div id="lesson-body"></div>
   <form method="dialog"><button class="primary">Back to game</button></form>
 </dialog>
-<dialog id="rules">
-  <h3>How to play</h3>
-  <p><b>Tabletop:</b> lay the phone flat between you. Player 1 sits at the bottom, Player 2 at the top. Play from your own end without moving the phone.</p>
-  <p>One random card starts the board. Each player has four face-up cards. Play a card on its empty rank, Ace through King. Suits don’t matter. Draw back to four from the face-down deck.</p>
-  <p>Drag a card onto its slot to play immediately, or onto Trade to replace it. You can also tap a card, then tap Play or Trade. Right-click a card in your hand to trade it immediately.</p>
-  <p><b>Tutor:</b> Turn it on in the main menu before choosing a CPU difficulty. Each turn, look above the board for a suggestion. Tap Why? for an explanation. You choose what to play.</p>
-  <p><b>Scoring:</b> look at the nearest occupied ranks on either side. Score <b>2</b> if either side is empty, <b>4</b> between two cards, or <b>7</b> exactly halfway between them.</p>
-  <p><b>Four Jokers</b> can fill any empty rank for the usual points. Play a matching card on a Joker to take it into your hand instead of drawing. That ends your turn for zero points.</p>
-  <p><b>Trade:</b> each filled diamond beside your score is a trade. Spend 1 point to replace a card without ending your turn. You can use all four trades in one turn. Play a new card immediately, but don’t trade it again this turn.</p>
-  <p><b>Blocked?</b> If you can’t play or steal, skip your turn to discard your hand and draw four. Old discards return when the deck runs out.</p>
-  <p>When all 13 ranks are filled, highest score wins. Equal scores draw.</p>
+<dialog id="rules" aria-labelledby="rules-title">
+  <section>
+    <h3 id="rules-title">Game rules</h3>
+    <p><b>Goal:</b> Have the most points when all 13 ranks are filled. Equal scores mean a draw.</p>
+    <p><b>Setup:</b> One random card starts the board. Each player gets four face-up cards.</p>
+    <p><b>On your turn:</b> Play a card on its empty rank, Ace through King. Suits don’t matter. Draw back to four from the face-down deck.</p>
+    <p><b>Scoring:</b> Look at the nearest occupied rank on each side. Score <b>2 points</b> if either side is empty, <b>7 points</b> if you’re exactly halfway between two cards, or <b>4 points</b> anywhere else between them.</p>
+    <p><b>Jokers:</b> The four Jokers can fill any empty rank for the usual points. Play a matching card on a Joker to take it into your hand instead of drawing. That ends your turn for zero points.</p>
+    <p><b>Trading:</b> Spend 1 point to replace a card without ending your turn. Each player gets four trades per match and can use them all in one turn. You can play a new card immediately, but you can’t trade it again this turn.</p>
+    <p><b>Blocked?</b> If you can’t play or steal, you can skip your turn to discard your hand and draw four. Old discards return when the deck runs out.</p>
+  </section>
+  <section>
+    <h3>App tutorial</h3>
+    <p><b>Play:</b> Drag a card onto its slot, or tap the card and then tap Play.</p>
+    <p><b>Trade:</b> Drag a card onto Trade, tap the card and then tap Trade, or right-click it to trade immediately. Each filled diamond beside your score represents one remaining trade.</p>
+    <p><b>Tutor:</b> Turn it on in the main menu before choosing a CPU difficulty. Look above the board for a suggestion each turn. Tap Why? for an explanation.</p>
+    <p><b>Tabletop:</b> Lay the phone flat between you. Player 1 sits at the bottom, Player 2 at the top. Play from your own end without moving the phone.</p>
+  </section>
   <form method="dialog"><button class="primary">Got it</button></form>
 </dialog>
 <dialog id="leave"><h3>Leave this match?</h3><p>Your progress will be lost.</p><form method="dialog"><button>Keep playing</button><button id="quit">Leave match</button></form></dialog>
