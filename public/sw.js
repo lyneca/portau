@@ -1,8 +1,8 @@
 const scope = self.registration.scope;
 const prefix = scope + 'span-v';
-const version = prefix + '27';
+const version = prefix + '31';
 const shell = ['./index.html', './styles.css', './game.mjs', './cpu.mjs', './app.mjs', './motion.mjs',
-  './manifest.webmanifest', './icon-192.png', './icon-512.png'];
+  './feedback.mjs', './fraunces.woff2', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(version).then(cache => cache.addAll(shell)));

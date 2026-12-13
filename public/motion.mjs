@@ -43,7 +43,15 @@ function fly(source, from, to, delay, effect = 'move', inverted = false) {
   const start = position(from, width);
   const end = position(to, width);
   const timing = { duration: 300, delay, easing, fill: 'both' };
-  const frames = [{ transform: start }, { transform: end }];
+  const mid = {
+    left: (from.left + to.left) / 2, top: (from.top + to.top) / 2 - 12,
+    width: (from.width + to.width) / 2, height: (from.height + to.height) / 2
+  };
+  const frames = [
+    { transform: start },
+    { transform: `${position(mid, width)} rotate(3deg)` },
+    { transform: end }
+  ];
   if (effect === 'draw') {
     const back = ghost(deck, width);
     back.animate([
@@ -53,7 +61,7 @@ function fly(source, from, to, delay, effect = 'move', inverted = false) {
       { transform: end, opacity: 0 }
     ], timing).finished.then(() => back.remove());
   } else if (effect === 'discard') {
-    frames[1].opacity = 0;
+    frames[2].opacity = 0;
   }
   return copy.animate(frames, timing).finished.then(() => copy.remove());
 }
@@ -102,7 +110,7 @@ export async function animateTable(before, action, drop, recycled) {
 export function enableDrag({ begin, resolve, hover, finish }) {
   let drag;
   table.addEventListener('pointerdown', event => {
-    const button = event.target.closest('.card:enabled');
+    const button = event.target.closest('.card:enabled:not([aria-disabled=true])');
     if (!button || !event.isPrimary || event.button !== 0 || drag) return;
     button.setPointerCapture(event.pointerId);
     drag = { button, inverted: !!button.closest('#top'), id: event.pointerId, card: Number(button.dataset.card), x: event.clientX, y: event.clientY };
